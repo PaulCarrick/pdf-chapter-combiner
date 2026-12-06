@@ -8,12 +8,16 @@ first page, and any bookmarks the file already had are kept, nested under its ch
 
 ## Download
 
-- **Mac (Apple Silicon, M1 and later):**
-  [PDF-Chapter-Combiner.dmg](https://github.com/PaulCarrick/pdf-chapter-combiner/releases/latest/download/PDF-Chapter-Combiner.dmg).
-  Open it and drag the app to Applications. Nothing else to install: it carries its own Java.
+- **Mac:** open the disk image and drag the app to Applications. Nothing else to install: it
+  carries its own Java.
+  - Apple Silicon (M1 and later):
+    [PDF-Chapter-Combiner.dmg](https://github.com/PaulCarrick/pdf-chapter-combiner/releases/latest/download/PDF-Chapter-Combiner.dmg)
+  - Intel:
+    [PDF-Chapter-Combiner-Intel.dmg](https://github.com/PaulCarrick/pdf-chapter-combiner/releases/latest/download/PDF-Chapter-Combiner-Intel.dmg)
+
   The first time, macOS refuses to open it (it is not signed with an Apple developer
   certificate): open System Settings, Privacy & Security, and click **Open Anyway**.
-- **Any computer with Java 17 or newer** (Windows, Linux, Intel Macs):
+- **Any computer with Java 17 or newer** (Windows, Linux):
   [pdf-chapter-combiner.jar](https://github.com/PaulCarrick/pdf-chapter-combiner/releases/latest/download/pdf-chapter-combiner.jar).
   Run it with `java -jar pdf-chapter-combiner.jar`. To make scanned pages searchable this way,
   install Tesseract (see below).
@@ -96,6 +100,8 @@ The app is built for the processor of the JDK that builds it: use an Apple Silic
 for Apple Silicon Macs (for example Homebrew's, `brew install openjdk`, then
 `export JAVA_HOME="$(brew --prefix openjdk)/libexec/openjdk.jdk/Contents/Home"`), or an Intel
 (x86_64) JDK for Intel Macs. `java -XshowSettings:properties -version 2>&1 | grep os.arch` says which.
+The Intel disk image is named `PDF-Chapter-Combiner-Intel.dmg`. Either app reads scanned pages
+with Apple Vision: the `vision-ocr` helper is built for both kinds of Mac.
 
 The app is signed only "ad hoc", for the Mac it was built on. Another Mac that gets it by
 download will refuse it the first time: open System Settings, Privacy & Security, and click

@@ -113,6 +113,7 @@ public final class TextRecognizers {
         "\\{[^{}]*?\"text\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"[^{}]*\\}");
     private static final Pattern NUMBER_FIELD = Pattern.compile(
         "\"(x|y|width|height)\"\\s*:\\s*(-?[0-9.eE+-]+)");
+    private static final Path ARCH_COMMAND = Path.of("/usr/bin/arch");
     private final Path helper;
 
     VisionRecognizer(Path helper) {
@@ -127,6 +128,12 @@ public final class TextRecognizers {
     @Override
     public Map<Path, List<RecognizedWord>> recognize(List<Path> images) throws IOException {
       List<String> command = new ArrayList<>();
+      // The helper is built for both kinds of Mac. Started straight from an Intel Java running
+      // through Rosetta, macOS would choose its Intel half, which cannot read text there; macOS's
+      // arch command runs the Apple Silicon half where the Mac has one, else the Intel half.
+      if (Files.isExecutable(ARCH_COMMAND)) {
+        command.addAll(List.of(ARCH_COMMAND.toString(), "-arm64", "-x86_64"));
+      }
       command.add(helper.toString());
       images.forEach(image -> command.add(image.toString()));
       String output = run(command, images.size());
