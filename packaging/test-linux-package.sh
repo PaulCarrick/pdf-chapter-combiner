@@ -16,11 +16,7 @@ case "$FILE" in
     apt-get install -y -qq "$(realpath "$FILE")" xvfb > /dev/null
     ;;
   *.rpm)
-    if command -v dnf > /dev/null; then
-      dnf install -y -q "$(realpath "$FILE")" xorg-x11-server-Xvfb > /dev/null
-    else
-      zypper --non-interactive --no-gpg-checks install "$(realpath "$FILE")" xorg-x11-server-Xvfb > /dev/null
-    fi
+    dnf install -y -q "$(realpath "$FILE")" xorg-x11-server-Xvfb > /dev/null
     ;;
   *Alpine*.tar.gz)
     # The libraries Java's windows need on Alpine (the README lists them for users).
@@ -34,8 +30,11 @@ case "$FILE" in
       export DEBIAN_FRONTEND=noninteractive
       apt-get update -qq
       apt-get install -y -qq xvfb libfreetype6 fontconfig libx11-6 libxext6 libxrender1 libxtst6 libxi6 > /dev/null
-    else
+    elif command -v dnf > /dev/null; then
       dnf install -y -q xorg-x11-server-Xvfb freetype fontconfig libX11 libXext libXrender libXtst libXi > /dev/null
+    else
+      zypper --non-interactive install xorg-x11-server-Xvfb libfreetype6 fontconfig dejavu-fonts libX11-6 \
+        libXext6 libXrender1 libXtst6 libXi6 gzip tar > /dev/null
     fi
     mkdir -p /opt/pdf-chapter-combiner
     tar -xzf "$FILE" -C /opt/pdf-chapter-combiner --strip-components=1
