@@ -22,12 +22,11 @@ first page, and any bookmarks the file already had are kept, nested under its ch
   Unzip it anywhere (for example into your Documents folder) and run
   `PDF Chapter Combiner.exe` in the folder. It carries its own Java. Windows may warn that it
   comes from an unknown publisher (it is not signed): choose **More info**, then **Run anyway**.
-  To make scanned pages searchable, install
-  [Tesseract for Windows](https://github.com/UB-Mannheim/tesseract/wiki).
-- **Any computer with Java 17 or newer** (Linux, or anywhere else):
+- **Any computer with Java 17 or newer** (Linux, or anywhere else; on Windows and Macs the apps
+  above are easier):
   [pdf-chapter-combiner.jar](https://github.com/PaulCarrick/pdf-chapter-combiner/releases/latest/download/pdf-chapter-combiner.jar).
-  Run it with `java -jar pdf-chapter-combiner.jar`. To make scanned pages searchable this way,
-  install Tesseract (see below).
+  Run it with `java -jar pdf-chapter-combiner.jar`. On Windows it reads scanned pages with Windows'
+  own text recognition; elsewhere, install Tesseract for that (see below).
 
 Other versions and release notes: [Releases](https://github.com/PaulCarrick/pdf-chapter-combiner/releases).
 
@@ -61,8 +60,13 @@ copied in any PDF reader. Pages that already have text are left alone. The text 
 - **Apple Vision** on a Mac: the text recognition built into macOS, free, accurate, and nothing to
   install. The app uses it through a small helper, `vision-ocr` (`src/main/swift/VisionOcr.swift`),
   built by `packaging/build-vision-helper.sh` and included in the Mac app.
-- **[Tesseract](https://github.com/tesseract-ocr/tesseract)** elsewhere (free, open source), if it
-  is installed (`brew install tesseract`, `apt install tesseract-ocr`, or the Windows installer).
+- **Windows' own text recognition** on Windows 10 and 11 (`Windows.Media.Ocr`): also free and
+  built in. The app reaches it through a small PowerShell script, `windows-ocr.ps1` (in
+  `src/main/resources`), which it runs with the Windows PowerShell every Windows has. It reads the
+  languages installed in Windows (Settings, Time and language, Language). Windows reads only
+  upright text, so a page that gives little text is read again turned each way.
+- **[Tesseract](https://github.com/tesseract-ocr/tesseract)** elsewhere, such as Linux (free, open
+  source), if it is installed (`brew install tesseract`, `apt install tesseract-ocr`).
 
 The invisible text uses the DejaVu Sans font (free; its license is beside it in
 `src/main/resources`). A letter it lacks is written as its base letter (Ἐ as Ε), so the word can
