@@ -18,10 +18,12 @@ import java.util.regex.Pattern;
 
 /**
  * Finds a text recognizer on this computer: Apple Vision on a Mac (through the small vision-ocr
- * helper built with the app), else Tesseract if it is installed.
+ * helper built with the app), the text recognition built into Windows 10 and 11 (through the
+ * windows-ocr.ps1 script inside the jar), else Tesseract if it is installed.
  */
 public final class TextRecognizers {
   public static final String VISION_HELPER = "vision-ocr";
+  static final String WINDOWS_SCRIPT = "windows-ocr.ps1";
   private static final long SECONDS_PER_IMAGE = 120;
 
   private TextRecognizers() {
@@ -30,9 +32,26 @@ public final class TextRecognizers {
   public static Optional<TextRecognizer> find() {
     Optional<Path> visionHelper = findVisionHelper();
     if (visionHelper.isPresent()) {
-      return Optional.of(new VisionRecognizer(visionHelper.get()));
+      return Optional.of(HelperRecognizer.appleVision(visionHelper.get()));
+    }
+    Optional<Path> windowsPowerShell = findWindowsPowerShell();
+    if (windowsPowerShell.isPresent()) {
+      return Optional.of(HelperRecognizer.windows(windowsPowerShell.get()));
     }
     return findTesseract().map(TesseractRecognizer::new);
+  }
+
+  /**
+   * Windows PowerShell 5.1, which every Windows 10 and 11 has and which can reach Windows' text
+   * recognition (PowerShell 7 cannot).
+   */
+  static Optional<Path> findWindowsPowerShell() {
+    if (!System.getProperty("os.name", "").startsWith("Windows")) {
+      return Optional.empty();
+    }
+    String systemRoot = System.getenv().getOrDefault("SystemRoot", "C:\\Windows");
+    Path powerShell = Path.of(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+    return Files.isRegularFile(powerShell) ? Optional.of(powerShell) : Optional.empty();
   }
 
   /** The helper beside the app's jar (as in the Mac app), or one named by a system property. */
@@ -107,26 +126,29 @@ public final class TextRecognizers {
     return output.toString();
   }
 
-  /** Apple's Vision framework, through the vision-ocr helper (see src/main/swift/VisionOcr.swift). */
-  static final class VisionRecognizer implements TextRecognizer {
+  /**
+   * A helper that reads pictures and prints one line of JSON for each: Apple's Vision framework
+   * through the vision-ocr helper (src/main/swift/VisionOcr.swift), or Windows' text recognition
+   * through windows-ocr.ps1.
+   */
+  static final class HelperRecognizer implements TextRecognizer {
     private static final Pattern WORD = Pattern.compile(
         "\\{[^{}]*?\"text\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"[^{}]*\\}");
     private static final Pattern NUMBER_FIELD = Pattern.compile(
         "\"(x|y|width|height)\"\\s*:\\s*(-?[0-9.eE+-]+)");
+    private static final Pattern ERROR = Pattern.compile("\"error\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
     private static final Path ARCH_COMMAND = Path.of("/usr/bin/arch");
-    private final Path helper;
+    private static final String WINDOWS_NAME = "Windows text recognition";
+    private static Path windowsScript;
+    private final String name;
+    private final List<String> commandStart;
 
-    VisionRecognizer(Path helper) {
-      this.helper = helper;
+    private HelperRecognizer(String name, List<String> commandStart) {
+      this.name = name;
+      this.commandStart = commandStart;
     }
 
-    @Override
-    public String name() {
-      return "Apple Vision";
-    }
-
-    @Override
-    public Map<Path, List<RecognizedWord>> recognize(List<Path> images) throws IOException {
+    static HelperRecognizer appleVision(Path helper) {
       List<String> command = new ArrayList<>();
       // The helper is built for both kinds of Mac. Started straight from an Intel Java running
       // through Rosetta, macOS would choose its Intel half, which cannot read text there; macOS's
@@ -135,18 +157,54 @@ public final class TextRecognizers {
         command.addAll(List.of(ARCH_COMMAND.toString(), "-arm64", "-x86_64"));
       }
       command.add(helper.toString());
-      images.forEach(image -> command.add(image.toString()));
+      return new HelperRecognizer("Apple Vision", command);
+    }
+
+    static HelperRecognizer windows(Path powerShell) {
+      return new HelperRecognizer(WINDOWS_NAME, List.of(powerShell.toString(), "-NoProfile", "-NonInteractive",
+          "-ExecutionPolicy", "Bypass", "-File"));
+    }
+
+    @Override
+    public String name() {
+      return name;
+    }
+
+    @Override
+    public Map<Path, List<RecognizedWord>> recognize(List<Path> images) throws IOException {
+      List<String> command = new ArrayList<>(commandStart);
+      if (name.equals(WINDOWS_NAME)) {
+        command.add(windowsScript().toString());
+      }
+      images.forEach(image -> command.add(image.toAbsolutePath().toString()));
       String output = run(command, images.size());
       Map<Path, List<RecognizedWord>> words = new LinkedHashMap<>();
       String[] lines = output.split("\n");
       for (int index = 0; index < images.size(); index++) {
         String line = index < lines.length ? lines[index] : "";
-        if (line.contains("\"error\"")) {
-          throw new IOException("Apple Vision could not read a page image.");
+        Matcher error = ERROR.matcher(line);
+        if (error.find()) {
+          throw new IOException(name + " could not read a page image: " + unescape(error.group(1)));
         }
         words.put(images.get(index), parseWords(line));
       }
       return words;
+    }
+
+    /** The script, copied out of the jar once into a temporary file that goes when the app closes. */
+    private static synchronized Path windowsScript() throws IOException {
+      if (windowsScript == null || !Files.isRegularFile(windowsScript)) {
+        Path script = Files.createTempFile("pdf-chapter-combiner-", "-" + WINDOWS_SCRIPT);
+        script.toFile().deleteOnExit();
+        try (var source = TextRecognizers.class.getResourceAsStream(WINDOWS_SCRIPT)) {
+          if (source == null) {
+            throw new IOException(WINDOWS_SCRIPT + " is missing from the app.");
+          }
+          Files.write(script, source.readAllBytes());
+        }
+        windowsScript = script;
+      }
+      return windowsScript;
     }
 
     /** The words of one line of the helper's JSON (a small reader for its fixed, flat shape). */

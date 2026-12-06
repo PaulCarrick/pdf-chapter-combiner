@@ -141,7 +141,7 @@ class SearchableTextTest {
   void readsTheVisionHelpersAnswer() {
     String line = "{\"image\":\"/tmp/a.png\",\"words\":[{\"text\":\"Hello\",\"x\":0.1,\"y\":0.9,\"width\":0.2,"
         + "\"height\":0.03},{\"height\":0.03,\"width\":0.05,\"y\":0.9,\"x\":0.35,\"text\":\"\\\"w\\u00f6rld\\\"\"}]}";
-    List<RecognizedWord> words = TextRecognizers.VisionRecognizer.parseWords(line);
+    List<RecognizedWord> words = TextRecognizers.HelperRecognizer.parseWords(line);
     assertEquals(List.of(new RecognizedWord("Hello", 0.1, 0.9, 0.2, 0.03),
         new RecognizedWord("\"wörld\"", 0.35, 0.9, 0.05, 0.03)), words);
   }
@@ -157,7 +157,7 @@ class SearchableTextTest {
         TextRecognizers.TesseractRecognizer.parseTable(table, 1000, 2000));
   }
 
-  /** With Apple Vision (or Tesseract) on this computer, a real scan is read and can be searched. */
+  /** With Apple Vision, Windows' text recognition or Tesseract on this computer, a real scan is read and can be searched. */
   @Test
   void aRealRecognizerMakesAScanSearchable() throws IOException {
     Optional<TextRecognizer> recognizer = TextRecognizers.find();
