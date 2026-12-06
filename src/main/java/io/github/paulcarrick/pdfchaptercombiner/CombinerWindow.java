@@ -1,8 +1,14 @@
 package io.github.paulcarrick.pdfchaptercombiner;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.FileDialog;
 import java.awt.FlowLayout;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.event.KeyEvent;
 import java.io.File;
 import java.io.IOException;
@@ -10,9 +16,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.prefs.Preferences;
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.DropMode;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -22,42 +31,46 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JTable;
 import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingWorker;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
-/** The main window: the list of chapters and the buttons around it. */
+/** The main window: a header, a card holding the list of chapters, and the button that combines them. */
 public final class CombinerWindow extends JFrame {
   private static final String LAST_FOLDER = "lastFolder";
+  private static final String STYLE = "FlatLaf.style";
 
   private final Preferences preferences = Preferences.userNodeForPackage(CombinerWindow.class);
   private final ChapterTableModel model = new ChapterTableModel();
-  private final JTable table = new JTable(model);
-  private final JButton addButton = new JButton("Add files…");
+  private final ChapterTable table = new ChapterTable(model);
+  private final JButton addButton = new JButton("+  Add files");
   private final JButton removeButton = new JButton("Remove");
-  private final JButton upButton = new JButton("Move up");
-  private final JButton downButton = new JButton("Move down");
+  private final JButton upButton = new JButton("↑  Up");
+  private final JButton downButton = new JButton("↓  Down");
   private final JButton combineButton = new JButton("Combine and save…");
+  private final JLabel countLabel = new CountPill();
+  private final JLabel statusLabel = new JLabel();
   private Path unpackFolder;
-  private final JLabel statusLabel = new JLabel("Add PDF or zip files, put them in order, then combine them.");
 
   public CombinerWindow() {
     super("PDF Chapter Combiner");
     setDefaultCloseOperation(EXIT_ON_CLOSE);
+    setMinimumSize(new Dimension(640, 480));
+
+    boolean isMac = Theme.isMac();
+    if (isMac) {
+      // Let the page run up under the title bar, like a modern Mac app.
+      getRootPane().putClientProperty("apple.awt.fullWindowContent", true);
+      getRootPane().putClientProperty("apple.awt.transparentTitleBar", true);
+      getRootPane().putClientProperty("apple.awt.windowTitleVisible", false);
+    }
 
     table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
     table.setDragEnabled(true);
     table.setDropMode(DropMode.INSERT_ROWS);
-    table.setFillsViewportHeight(true);
-    table.setRowHeight(table.getRowHeight() + 6);
-    table.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
     ChapterTransferHandler transferHandler = new ChapterTransferHandler(table, model, this::addFiles);
     table.setTransferHandler(transferHandler);
-    table.getColumnModel().getColumn(ChapterTableModel.NUMBER_COLUMN).setMaxWidth(50);
-    table.getColumnModel().getColumn(ChapterTableModel.TITLE_COLUMN).setPreferredWidth(380);
-    table.getColumnModel().getColumn(ChapterTableModel.FILE_COLUMN).setPreferredWidth(260);
     table.getSelectionModel().addListSelectionListener(event -> updateButtons());
     model.addTableModelListener(event -> updateButtons());
     table.getInputMap(JComponent.WHEN_FOCUSED)
@@ -72,7 +85,25 @@ public final class CombinerWindow extends JFrame {
     });
 
     JScrollPane scrollPane = new JScrollPane(table);
+    scrollPane.setBorder(BorderFactory.createEmptyBorder());
+    scrollPane.getViewport().setBackground(Theme.CARD_BACKGROUND);
     scrollPane.setTransferHandler(transferHandler);
+
+    addButton.putClientProperty(STYLE, Theme.softAccentButtonStyle());
+    for (JButton quietButton : List.of(upButton, downButton, removeButton)) {
+      quietButton.putClientProperty(STYLE, Theme.quietButtonStyle());
+    }
+    removeButton.putClientProperty(STYLE, Theme.quietButtonStyle() + "; foreground:#DC2626");
+    combineButton.putClientProperty(STYLE, Theme.primaryButtonStyle());
+    combineButton.setFont(Theme.font(14f, true));
+    for (JButton button : List.of(addButton, upButton, downButton, removeButton)) {
+      button.setFont(Theme.font(13f, true));
+      button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+    }
+    combineButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+    upButton.setToolTipText("Move the chosen chapters up");
+    downButton.setToolTipText("Move the chosen chapters down");
+    removeButton.setToolTipText("Take the chosen chapters out of the list (Delete)");
 
     addButton.addActionListener(event -> chooseFiles());
     removeButton.addActionListener(event -> removeSelected());
@@ -80,36 +111,95 @@ public final class CombinerWindow extends JFrame {
     downButton.addActionListener(event -> moveSelected(1));
     combineButton.addActionListener(event -> combine());
 
-    JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT));
-    buttons.add(addButton);
-    buttons.add(removeButton);
-    buttons.add(upButton);
-    buttons.add(downButton);
+    JPanel page = new JPanel(new BorderLayout(0, 14));
+    page.setBackground(Theme.PAGE_BACKGROUND);
+    page.setBorder(BorderFactory.createEmptyBorder(isMac ? 40 : 22, 26, 22, 26));
+    page.add(header(), BorderLayout.NORTH);
+    page.add(chapterCard(scrollPane), BorderLayout.CENTER);
+    page.add(footer(), BorderLayout.SOUTH);
+    setContentPane(page);
 
-    JPanel bottom = new JPanel(new BorderLayout());
-    bottom.setBorder(BorderFactory.createEmptyBorder(4, 8, 8, 8));
-    bottom.add(statusLabel, BorderLayout.CENTER);
-    bottom.add(combineButton, BorderLayout.EAST);
-
-    JLabel hint = new JLabel("Drag rows to reorder them or drop PDF or zip files here. "
-        + "Double-click a title to change it.");
-    hint.setBorder(BorderFactory.createEmptyBorder(8, 8, 0, 8));
-
-    JPanel center = new JPanel(new BorderLayout());
-    center.setBorder(BorderFactory.createEmptyBorder(4, 8, 0, 8));
-    center.add(scrollPane, BorderLayout.CENTER);
-
-    JPanel top = new JPanel(new BorderLayout());
-    top.add(hint, BorderLayout.NORTH);
-    top.add(buttons, BorderLayout.SOUTH);
-
-    getContentPane().add(top, BorderLayout.NORTH);
-    getContentPane().add(center, BorderLayout.CENTER);
-    getContentPane().add(bottom, BorderLayout.SOUTH);
-    getRootPane().setDefaultButton(combineButton);
-    setSize(820, 520);
+    addWindowListener(new java.awt.event.WindowAdapter() {
+      @Override
+      public void windowOpened(java.awt.event.WindowEvent event) {
+        table.requestFocusInWindow();
+      }
+    });
+    setSize(900, 640);
     setLocationRelativeTo(null);
     updateButtons();
+  }
+
+  private JComponent header() {
+    JLabel badge = new JLabel(Icons.appBadge(44));
+
+    JLabel title = new JLabel("PDF Chapter Combiner");
+    title.setFont(Theme.font(22f, true));
+    title.setForeground(Theme.TEXT);
+    JLabel subtitle = new JLabel("Combine PDFs into one document, each file a chapter with its own bookmark.");
+    subtitle.setFont(Theme.font(13f, false));
+    subtitle.setForeground(Theme.MUTED_TEXT);
+
+    JPanel words = new JPanel();
+    words.setOpaque(false);
+    words.setLayout(new BoxLayout(words, BoxLayout.Y_AXIS));
+    words.add(title);
+    words.add(Box.createVerticalStrut(2));
+    words.add(subtitle);
+
+    JPanel header = new JPanel(new BorderLayout(14, 0));
+    header.setOpaque(false);
+    header.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
+    header.add(badge, BorderLayout.WEST);
+    header.add(words, BorderLayout.CENTER);
+    return header;
+  }
+
+  private JComponent chapterCard(JScrollPane scrollPane) {
+    JLabel heading = new JLabel("Chapters");
+    heading.setFont(Theme.font(15f, true));
+    heading.setForeground(Theme.TEXT);
+
+    JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+    left.setOpaque(false);
+    left.add(heading);
+    left.add(countLabel);
+
+    JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+    right.setOpaque(false);
+    right.add(upButton);
+    right.add(downButton);
+    right.add(removeButton);
+    right.add(Box.createHorizontalStrut(6));
+    right.add(addButton);
+
+    JPanel toolbar = new JPanel(new BorderLayout());
+    toolbar.setOpaque(false);
+    toolbar.setBorder(BorderFactory.createEmptyBorder(0, 6, 10, 0));
+    toolbar.add(left, BorderLayout.WEST);
+    toolbar.add(right, BorderLayout.EAST);
+
+    JLabel hint = new JLabel("Drag to reorder  ·  Double-click a title to rename  ·  Drop PDF or zip files anywhere in the list");
+    hint.setFont(Theme.font(11.5f, false));
+    hint.setForeground(Theme.FAINT_TEXT);
+    hint.setBorder(BorderFactory.createEmptyBorder(10, 8, 0, 0));
+
+    CardPanel card = new CardPanel(new BorderLayout(), 16);
+    card.add(toolbar, BorderLayout.NORTH);
+    card.add(scrollPane, BorderLayout.CENTER);
+    card.add(hint, BorderLayout.SOUTH);
+    return card;
+  }
+
+  private JComponent footer() {
+    statusLabel.setFont(Theme.font(13f, false));
+    statusLabel.setForeground(Theme.MUTED_TEXT);
+    JPanel footer = new JPanel(new BorderLayout(16, 0));
+    footer.setOpaque(false);
+    footer.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
+    footer.add(statusLabel, BorderLayout.CENTER);
+    footer.add(combineButton, BorderLayout.EAST);
+    return footer;
   }
 
   private void updateButtons() {
@@ -119,6 +209,16 @@ public final class CombinerWindow extends JFrame {
     upButton.setEnabled(hasSelection && rows[0] > 0);
     downButton.setEnabled(hasSelection && rows[rows.length - 1] < model.getRowCount() - 1);
     combineButton.setEnabled(model.getRowCount() > 0);
+    int count = model.getRowCount();
+    countLabel.setText(String.valueOf(count));
+    countLabel.setVisible(count > 0);
+    if (count == 0) {
+      statusLabel.setText("Add PDF or zip files, put them in order, then combine them.");
+    } else {
+      int files = model.chapters().stream().mapToInt(chapter -> chapter.parts().size()).sum();
+      statusLabel.setText(count + (count == 1 ? " chapter" : " chapters") + " from "
+          + files + (files == 1 ? " PDF file." : " PDF files."));
+    }
   }
 
   private File lastFolder() {
@@ -134,16 +234,35 @@ public final class CombinerWindow extends JFrame {
   }
 
   private void chooseFiles() {
-    JFileChooser chooser = new JFileChooser(lastFolder());
-    chooser.setDialogTitle("Add PDF or zip files");
-    chooser.setMultiSelectionEnabled(true);
-    chooser.setFileFilter(new FileNameExtensionFilter("PDF and zip files", "pdf", "zip"));
-    if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) {
-      return;
+    List<File> chosen = new ArrayList<>();
+    if (Theme.isMac()) {
+      // The Mac's own Open panel.
+      FileDialog dialog = new FileDialog(this, "Add PDF or zip files", FileDialog.LOAD);
+      dialog.setMultipleMode(true);
+      dialog.setDirectory(lastFolder().getAbsolutePath());
+      dialog.setFilenameFilter((folder, name) -> isPdfOrZip(name));
+      dialog.setVisible(true);
+      chosen.addAll(List.of(dialog.getFiles()));
+      if (!chosen.isEmpty()) {
+        rememberFolder(chosen.get(0).getParentFile());
+      }
+    } else {
+      JFileChooser chooser = new JFileChooser(lastFolder());
+      chooser.setDialogTitle("Add PDF or zip files");
+      chooser.setMultiSelectionEnabled(true);
+      chooser.setFileFilter(new FileNameExtensionFilter("PDF and zip files", "pdf", "zip"));
+      if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) {
+        return;
+      }
+      chosen.addAll(List.of(chooser.getSelectedFiles()));
+      rememberFolder(chooser.getCurrentDirectory());
     }
-    File[] chosen = chooser.getSelectedFiles();
-    rememberFolder(chooser.getCurrentDirectory());
-    addFiles(model.getRowCount(), ChapterTransferHandler.usableFilesOnly(List.of(chosen)));
+    addFiles(model.getRowCount(), ChapterTransferHandler.usableFilesOnly(chosen));
+  }
+
+  private static boolean isPdfOrZip(String name) {
+    String lowerCase = name.toLowerCase(Locale.ROOT);
+    return lowerCase.endsWith(".pdf") || lowerCase.endsWith(".zip");
   }
 
   /** Adds the files at a row, unpacking zip files; a zip that cannot be used is reported and skipped. */
@@ -162,7 +281,6 @@ public final class CombinerWindow extends JFrame {
     if (!added.isEmpty()) {
       table.getSelectionModel().setSelectionInterval(insertAt, insertAt + added.size() - 1);
     }
-    statusLabel.setText(model.getRowCount() + " chapters.");
     if (!problems.isEmpty()) {
       JOptionPane.showMessageDialog(this, String.join("\n", problems), "Some files were not added",
           JOptionPane.WARNING_MESSAGE);
@@ -196,7 +314,6 @@ public final class CombinerWindow extends JFrame {
     if (next >= 0) {
       table.getSelectionModel().setSelectionInterval(next, next);
     }
-    statusLabel.setText(model.getRowCount() + " chapters.");
   }
 
   private void moveSelected(int step) {
@@ -214,24 +331,53 @@ public final class CombinerWindow extends JFrame {
     table.scrollRectToVisible(table.getCellRect(first, 0, true));
   }
 
-  private void combine() {
-    stopEditing();
-    List<Chapter> chapters = model.chapters();
-    if (chapters.isEmpty()) {
-      return;
+  /** Where to save, or null when the person cancels. */
+  private Path chooseOutput() {
+    if (Theme.isMac()) {
+      // The Mac's own Save panel, which asks before replacing a file.
+      FileDialog dialog = new FileDialog(this, "Save the combined PDF", FileDialog.SAVE);
+      dialog.setDirectory(lastFolder().getAbsolutePath());
+      dialog.setFile("Combined.pdf");
+      dialog.setVisible(true);
+      if (dialog.getFile() == null) {
+        return null;
+      }
+      File chosen = new File(dialog.getDirectory(), withPdfExtension(dialog.getFile()));
+      rememberFolder(chosen.getParentFile());
+      return chosen.toPath().toAbsolutePath();
     }
     JFileChooser chooser = new JFileChooser(lastFolder());
     chooser.setDialogTitle("Save the combined PDF");
     chooser.setFileFilter(new FileNameExtensionFilter("PDF files", "pdf"));
     chooser.setSelectedFile(new File(lastFolder(), "Combined.pdf"));
     if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
-      return;
+      return null;
     }
     File chosen = chooser.getSelectedFile();
-    if (!chosen.getName().toLowerCase().endsWith(".pdf")) {
-      chosen = new File(chosen.getParentFile(), chosen.getName() + ".pdf");
+    chosen = new File(chosen.getParentFile(), withPdfExtension(chosen.getName()));
+    if (chosen.exists() && JOptionPane.showConfirmDialog(this,
+        chosen.getName() + " already exists. Replace it?", "Replace the file?",
+        JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
+      return null;
     }
-    Path output = chosen.toPath().toAbsolutePath();
+    rememberFolder(chosen.getParentFile());
+    return chosen.toPath().toAbsolutePath();
+  }
+
+  private static String withPdfExtension(String name) {
+    return name.toLowerCase(Locale.ROOT).endsWith(".pdf") ? name : name + ".pdf";
+  }
+
+  private void combine() {
+    stopEditing();
+    List<Chapter> chapters = model.chapters();
+    if (chapters.isEmpty()) {
+      return;
+    }
+    Path output = chooseOutput();
+    if (output == null) {
+      return;
+    }
     for (Chapter chapter : chapters) {
       boolean replacesAPart = chapter.parts().stream()
           .anyMatch(part -> part.file().toAbsolutePath().normalize().equals(output.normalize()));
@@ -242,18 +388,12 @@ public final class CombinerWindow extends JFrame {
         return;
       }
     }
-    if (Files.exists(output) && JOptionPane.showConfirmDialog(this,
-        output.getFileName() + " already exists. Replace it?", "Replace the file?",
-        JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
-      return;
-    }
-    rememberFolder(chosen.getParentFile());
-    runCombine(new ArrayList<>(chapters), output);
+    runCombine(chapters, output);
   }
 
   private void runCombine(List<Chapter> chapters, Path output) {
     setWorking(true);
-    statusLabel.setText("Combining " + chapters.size() + " files…");
+    statusLabel.setText("Combining " + chapters.size() + " chapters…");
     new SwingWorker<Void, Void>() {
       @Override
       protected Void doInBackground() throws Exception {
@@ -267,9 +407,11 @@ public final class CombinerWindow extends JFrame {
         try {
           get();
           statusLabel.setText("Saved " + output.getFileName() + " with " + chapters.size() + " chapters.");
+          statusLabel.setForeground(new Color(0x059669));
         } catch (Exception problem) {
           Throwable cause = problem.getCause() != null ? problem.getCause() : problem;
           statusLabel.setText("Not saved.");
+          statusLabel.setForeground(Theme.DANGER);
           JOptionPane.showMessageDialog(CombinerWindow.this,
               "The PDF could not be made:\n" + cause.getMessage(), "Not saved",
               JOptionPane.ERROR_MESSAGE);
@@ -282,13 +424,37 @@ public final class CombinerWindow extends JFrame {
     setCursor(working ? Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR) : Cursor.getDefaultCursor());
     table.setEnabled(!working);
     addButton.setEnabled(!working);
+    statusLabel.setForeground(Theme.MUTED_TEXT);
     if (working) {
       removeButton.setEnabled(false);
       upButton.setEnabled(false);
       downButton.setEnabled(false);
       combineButton.setEnabled(false);
+      combineButton.setText("Combining…");
     } else {
+      combineButton.setText("Combine and save…");
+      String savedStatus = statusLabel.getText();
       updateButtons();
+      statusLabel.setText(savedStatus);
+    }
+  }
+
+  /** A small rounded pill with the number of chapters. */
+  private static final class CountPill extends JLabel {
+    CountPill() {
+      setFont(Theme.font(12f, true));
+      setForeground(Theme.ACCENT);
+      setBorder(BorderFactory.createEmptyBorder(2, 9, 2, 9));
+    }
+
+    @Override
+    protected void paintComponent(Graphics graphics) {
+      Graphics2D painter = (Graphics2D) graphics.create();
+      painter.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+      painter.setColor(Theme.ACCENT_SOFT);
+      painter.fillRoundRect(0, 0, getWidth(), getHeight(), getHeight(), getHeight());
+      painter.dispose();
+      super.paintComponent(graphics);
     }
   }
 }

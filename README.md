@@ -54,6 +54,11 @@ On macOS and Windows you can usually also double-click the jar.
 
 ## How it works
 
+The window uses [FlatLaf](https://www.formdev.com/flatlaf/) (Apache 2.0) with the
+[Inter](https://rsms.me/inter/) font (SIL Open Font License) for a clean, modern look: a card
+holding the chapters as rounded rows, a soft drop shadow, and one accent colour. On macOS it uses
+the Mac's own Open and Save panels.
+
 The PDF work is done with [Apache PDFBox](https://pdfbox.apache.org/) 3. For each file, the
 app replaces its bookmarks with a single chapter bookmark that holds the old ones, then
 appends the file to the combined document with PDFBox's `PDFMergerUtility`, which copies the

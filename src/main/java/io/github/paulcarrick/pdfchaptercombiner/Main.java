@@ -1,7 +1,6 @@
 package io.github.paulcarrick.pdfchaptercombiner;
 
 import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
 
 /** Starts the window. */
 public final class Main {
@@ -10,12 +9,9 @@ public final class Main {
 
   public static void main(String[] arguments) {
     System.setProperty("apple.awt.application.name", "PDF Chapter Combiner");
+    System.setProperty("apple.awt.application.appearance", "NSAppearanceNameAqua");
     SwingUtilities.invokeLater(() -> {
-      try {
-        UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-      } catch (Exception problem) {
-        // The default look is fine.
-      }
+      Theme.install();
       new CombinerWindow().setVisible(true);
     });
   }
