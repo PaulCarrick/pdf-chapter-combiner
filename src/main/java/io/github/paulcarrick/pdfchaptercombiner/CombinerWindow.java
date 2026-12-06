@@ -24,6 +24,7 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.DropMode;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
@@ -39,6 +40,7 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 /** The main window: a header, a card holding the list of chapters, and the button that combines them. */
 public final class CombinerWindow extends JFrame {
   private static final String LAST_FOLDER = "lastFolder";
+  private static final String MAKE_SEARCHABLE = "makeSearchable";
   private static final String STYLE = "FlatLaf.style";
 
   private final Preferences preferences = Preferences.userNodeForPackage(CombinerWindow.class);
@@ -46,11 +48,14 @@ public final class CombinerWindow extends JFrame {
   private final ChapterTable table = new ChapterTable(model);
   private final JButton addButton = new JButton("+  Add files");
   private final JButton removeButton = new JButton("Remove");
+  private final JButton renameButton = new JButton("Rename");
   private final JButton upButton = new JButton("↑  Up");
   private final JButton downButton = new JButton("↓  Down");
   private final JButton combineButton = new JButton("Combine and save…");
   private final JLabel countLabel = new CountPill();
   private final JLabel statusLabel = new JLabel();
+  private final TextRecognizer recognizer = TextRecognizers.find().orElse(null);
+  private final JCheckBox searchableBox = new JCheckBox("Make scanned pages searchable");
   private Path unpackFolder;
 
   public CombinerWindow() {
@@ -77,6 +82,16 @@ public final class CombinerWindow extends JFrame {
         .put(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0), "removeChapters");
     table.getInputMap(JComponent.WHEN_FOCUSED)
         .put(KeyStroke.getKeyStroke(KeyEvent.VK_BACK_SPACE, 0), "removeChapters");
+    table.getInputMap(JComponent.WHEN_FOCUSED)
+        .put(KeyStroke.getKeyStroke(KeyEvent.VK_F2, 0), "renameChapter");
+    table.getInputMap(JComponent.WHEN_FOCUSED)
+        .put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "renameChapter");
+    table.getActionMap().put("renameChapter", new AbstractAction() {
+      @Override
+      public void actionPerformed(java.awt.event.ActionEvent event) {
+        table.startRenaming(table.getSelectedRow());
+      }
+    });
     table.getActionMap().put("removeChapters", new AbstractAction() {
       @Override
       public void actionPerformed(java.awt.event.ActionEvent event) {
@@ -90,23 +105,25 @@ public final class CombinerWindow extends JFrame {
     scrollPane.setTransferHandler(transferHandler);
 
     addButton.putClientProperty(STYLE, Theme.softAccentButtonStyle());
-    for (JButton quietButton : List.of(upButton, downButton, removeButton)) {
+    for (JButton quietButton : List.of(renameButton, upButton, downButton, removeButton)) {
       quietButton.putClientProperty(STYLE, Theme.quietButtonStyle());
     }
     removeButton.putClientProperty(STYLE, Theme.quietButtonStyle() + "; foreground:#DC2626");
     combineButton.putClientProperty(STYLE, Theme.primaryButtonStyle());
     combineButton.setFont(Theme.font(14f, true));
-    for (JButton button : List.of(addButton, upButton, downButton, removeButton)) {
+    for (JButton button : List.of(addButton, renameButton, upButton, downButton, removeButton)) {
       button.setFont(Theme.font(13f, true));
       button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
     }
     combineButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+    renameButton.setToolTipText("Change the chosen chapter's title (Enter or F2; or click the pencil on a row)");
     upButton.setToolTipText("Move the chosen chapters up");
     downButton.setToolTipText("Move the chosen chapters down");
     removeButton.setToolTipText("Take the chosen chapters out of the list (Delete)");
 
     addButton.addActionListener(event -> chooseFiles());
     removeButton.addActionListener(event -> removeSelected());
+    renameButton.addActionListener(event -> table.startRenaming(table.getSelectedRow()));
     upButton.addActionListener(event -> moveSelected(-1));
     downButton.addActionListener(event -> moveSelected(1));
     combineButton.addActionListener(event -> combine());
@@ -167,6 +184,7 @@ public final class CombinerWindow extends JFrame {
 
     JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
     right.setOpaque(false);
+    right.add(renameButton);
     right.add(upButton);
     right.add(downButton);
     right.add(removeButton);
@@ -179,7 +197,7 @@ public final class CombinerWindow extends JFrame {
     toolbar.add(left, BorderLayout.WEST);
     toolbar.add(right, BorderLayout.EAST);
 
-    JLabel hint = new JLabel("Drag to reorder  ·  Double-click a title to rename  ·  Drop PDF or zip files anywhere in the list");
+    JLabel hint = new JLabel("Drag to reorder  ·  Rename with the pencil, Enter or a double-click  ·  Drop PDF or zip files anywhere in the list");
     hint.setFont(Theme.font(11.5f, false));
     hint.setForeground(Theme.FAINT_TEXT);
     hint.setBorder(BorderFactory.createEmptyBorder(10, 8, 0, 0));
@@ -194,10 +212,37 @@ public final class CombinerWindow extends JFrame {
   private JComponent footer() {
     statusLabel.setFont(Theme.font(13f, false));
     statusLabel.setForeground(Theme.MUTED_TEXT);
+
+    searchableBox.setOpaque(false);
+    searchableBox.setFont(Theme.font(13f, true));
+    searchableBox.setForeground(Theme.TEXT);
+    searchableBox.setFocusPainted(false);
+    if (recognizer != null) {
+      searchableBox.setSelected(preferences.getBoolean(MAKE_SEARCHABLE, true));
+      searchableBox.setText("Make scanned pages searchable (" + recognizer.name() + ")");
+      searchableBox.setToolTipText("<html>Pages that are only a picture (a scan) are read for their words,<br>"
+          + "which are added as invisible text: the page looks the same,<br>but its words can be searched, selected and copied.</html>");
+      searchableBox.addActionListener(event -> preferences.putBoolean(MAKE_SEARCHABLE, searchableBox.isSelected()));
+    } else {
+      searchableBox.setEnabled(false);
+      searchableBox.setText("Make scanned pages searchable (needs Tesseract)");
+      searchableBox.setToolTipText("<html>No text recognizer was found. Install Tesseract<br>"
+          + "(on a Mac: brew install tesseract), then open the app again.</html>");
+    }
+
+    JPanel left = new JPanel();
+    left.setOpaque(false);
+    left.setLayout(new BoxLayout(left, BoxLayout.Y_AXIS));
+    searchableBox.setAlignmentX(LEFT_ALIGNMENT);
+    statusLabel.setAlignmentX(LEFT_ALIGNMENT);
+    left.add(searchableBox);
+    left.add(Box.createVerticalStrut(4));
+    left.add(statusLabel);
+
     JPanel footer = new JPanel(new BorderLayout(16, 0));
     footer.setOpaque(false);
     footer.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
-    footer.add(statusLabel, BorderLayout.CENTER);
+    footer.add(left, BorderLayout.CENTER);
     footer.add(combineButton, BorderLayout.EAST);
     return footer;
   }
@@ -206,6 +251,7 @@ public final class CombinerWindow extends JFrame {
     int[] rows = table.getSelectedRows();
     boolean hasSelection = rows.length > 0;
     removeButton.setEnabled(hasSelection);
+    renameButton.setEnabled(rows.length == 1);
     upButton.setEnabled(hasSelection && rows[0] > 0);
     downButton.setEnabled(hasSelection && rows[rows.length - 1] < model.getRowCount() - 1);
     combineButton.setEnabled(model.getRowCount() > 0);
@@ -394,19 +440,28 @@ public final class CombinerWindow extends JFrame {
   private void runCombine(List<Chapter> chapters, Path output) {
     setWorking(true);
     statusLabel.setText("Combining " + chapters.size() + " chapters…");
-    new SwingWorker<Void, Void>() {
+    TextRecognizer chosenRecognizer = searchableBox.isSelected() ? recognizer : null;
+    new SwingWorker<Integer, String>() {
       @Override
-      protected Void doInBackground() throws Exception {
-        PdfChapterCombiner.combine(chapters, output);
-        return null;
+      protected Integer doInBackground() throws Exception {
+        return PdfChapterCombiner.combine(chapters, output, chosenRecognizer, this::publish);
+      }
+
+      @Override
+      protected void process(List<String> messages) {
+        statusLabel.setText(messages.get(messages.size() - 1));
       }
 
       @Override
       protected void done() {
         setWorking(false);
         try {
-          get();
-          statusLabel.setText("Saved " + output.getFileName() + " with " + chapters.size() + " chapters.");
+          int pagesGivenText = get();
+          String searchable = chosenRecognizer == null ? ""
+              : pagesGivenText == 0 ? " No scanned pages needed text."
+              : " " + pagesGivenText + (pagesGivenText == 1 ? " scanned page was" : " scanned pages were")
+                  + " made searchable.";
+          statusLabel.setText("Saved " + output.getFileName() + " with " + chapters.size() + " chapters." + searchable);
           statusLabel.setForeground(new Color(0x059669));
         } catch (Exception problem) {
           Throwable cause = problem.getCause() != null ? problem.getCause() : problem;
@@ -424,9 +479,11 @@ public final class CombinerWindow extends JFrame {
     setCursor(working ? Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR) : Cursor.getDefaultCursor());
     table.setEnabled(!working);
     addButton.setEnabled(!working);
+    searchableBox.setEnabled(!working && recognizer != null);
     statusLabel.setForeground(Theme.MUTED_TEXT);
     if (working) {
       removeButton.setEnabled(false);
+      renameButton.setEnabled(false);
       upButton.setEnabled(false);
       downButton.setEnabled(false);
       combineButton.setEnabled(false);

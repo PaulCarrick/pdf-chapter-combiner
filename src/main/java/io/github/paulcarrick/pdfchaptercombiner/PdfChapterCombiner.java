@@ -1,9 +1,11 @@
 package io.github.paulcarrick.pdfchaptercombiner;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSBase;
 import org.apache.pdfbox.cos.COSDictionary;
@@ -27,17 +29,28 @@ public final class PdfChapterCombiner {
   }
 
   public static void combine(List<Chapter> chapters, Path output) throws IOException {
+    combine(chapters, output, null, message -> { });
+  }
+
+  /**
+   * Combines the chapters into output. With a recognizer, scanned pages (pictures with no text) get
+   * invisible text read from them, so the combined file can be searched. Returns how many pages
+   * got text. progress hears what is being done.
+   */
+  public static int combine(List<Chapter> chapters, Path output, TextRecognizer recognizer,
+      Consumer<String> progress) throws IOException {
     if (chapters.isEmpty()) {
       throw new IllegalArgumentException("There are no PDF files to combine.");
     }
     // Every document stays open until the combined file is saved, as it still reads from them.
     List<PDDocument> openDocuments = new ArrayList<>();
+    Reader reader = new Reader(recognizer, progress, openDocuments);
     try (PDDocument combined = new PDDocument(IOUtils.createTempFileOnlyStreamCache())) {
       PDFMergerUtility merger = new PDFMergerUtility();
       for (Chapter chapter : chapters) {
         PDDocument chapterDocument = chapter.parts().size() == 1
-            ? open(chapter.parts().get(0).file(), openDocuments)
-            : joinParts(chapter.parts(), merger, openDocuments);
+            ? reader.open(chapter.parts().get(0).file())
+            : joinParts(chapter.parts(), merger, reader, openDocuments);
         if (chapterDocument.getNumberOfPages() == 0) {
           continue;
         }
@@ -49,21 +62,24 @@ public final class PdfChapterCombiner {
       }
       PDDocumentCatalog catalog = combined.getDocumentCatalog();
       catalog.setPageMode(PageMode.USE_OUTLINES);
+      progress.accept("Saving " + output.getFileName() + "…");
       combined.save(output.toFile());
+      return reader.pagesGivenText;
     } finally {
       for (PDDocument document : openDocuments) {
         document.close();
       }
+      reader.deleteWorkFolder();
     }
   }
 
   /** One document of the parts, each part under a bookmark of its own title. */
   private static PDDocument joinParts(List<ChapterPart> parts, PDFMergerUtility merger,
-      List<PDDocument> openDocuments) throws IOException {
+      Reader reader, List<PDDocument> openDocuments) throws IOException {
     PDDocument joined = new PDDocument(IOUtils.createTempFileOnlyStreamCache());
     openDocuments.add(joined);
     for (ChapterPart part : parts) {
-      PDDocument partDocument = open(part.file(), openDocuments);
+      PDDocument partDocument = reader.open(part.file());
       if (partDocument.getNumberOfPages() == 0) {
         continue;
       }
@@ -73,16 +89,46 @@ public final class PdfChapterCombiner {
     return joined;
   }
 
-  private static PDDocument open(Path file, List<PDDocument> openDocuments) throws IOException {
-    try {
-      PDDocument document = Loader.loadPDF(file.toFile(), IOUtils.createTempFileOnlyStreamCache());
-      openDocuments.add(document);
+  /** Opens the source files, keeping them open, and gives scanned pages their text. */
+  private static final class Reader {
+    private final TextRecognizer recognizer;
+    private final Consumer<String> progress;
+    private final List<PDDocument> openDocuments;
+    private Path workFolder;
+    int pagesGivenText;
+
+    Reader(TextRecognizer recognizer, Consumer<String> progress, List<PDDocument> openDocuments) {
+      this.recognizer = recognizer;
+      this.progress = progress;
+      this.openDocuments = openDocuments;
+    }
+
+    PDDocument open(Path file) throws IOException {
+      PDDocument document;
+      try {
+        progress.accept("Reading " + file.getFileName() + "…");
+        document = Loader.loadPDF(file.toFile(), IOUtils.createTempFileOnlyStreamCache());
+        openDocuments.add(document);
+      } catch (IOException problem) {
+        throw new IOException("Could not read " + file.getFileName() + ": " + problem.getMessage(), problem);
+      }
       // A file with only an owner password (printing or copying limits) opens without one;
       // the combined file is saved without those limits.
       document.setAllSecurityToBeRemoved(true);
+      if (recognizer != null) {
+        if (workFolder == null) {
+          workFolder = Files.createTempDirectory("pdf-chapter-combiner-text-");
+        }
+        pagesGivenText += SearchableText.addTo(document, recognizer, workFolder,
+            file.getFileName().toString(), progress);
+      }
       return document;
-    } catch (IOException problem) {
-      throw new IOException("Could not read " + file.getFileName() + ": " + problem.getMessage(), problem);
+    }
+
+    void deleteWorkFolder() {
+      if (workFolder != null) {
+        ChapterSources.deleteFolder(workFolder);
+      }
     }
   }
 

@@ -22,10 +22,26 @@ first page, and any bookmarks the file already had are kept, nested under its ch
   and hyphens become spaces, and a leading number that only orders the files is removed
   (`01_Introduction.pdf` becomes "Introduction", `2) Second steps.pdf` becomes "Second steps").
   A plain number followed by a space is kept, so `2 Corinthians.pdf` stays "2 Corinthians".
-  Double-click a title to change it.
+  To change a title, click the pencil at the right of its row, press **Rename** (or Enter or F2),
+  or double-click it.
 - **Combine and save…** asks where to save the result and writes one PDF. It opens with the
   bookmarks panel showing; the bookmarks each file already had start folded under its chapter
   (or under its own bookmark, for a chapter made from a zip folder).
+
+**Make scanned pages searchable** (ticked to start): a page that is only a picture, such as a
+scanned page, is read for its words, which are written onto the page as invisible text in the
+places they appear. The page looks exactly as before, but its words can be searched, selected and
+copied in any PDF reader. Pages that already have text are left alone. The text is read with:
+
+- **Apple Vision** on a Mac: the text recognition built into macOS, free, accurate, and nothing to
+  install. The app uses it through a small helper, `vision-ocr` (`src/main/swift/VisionOcr.swift`),
+  built by `packaging/build-vision-helper.sh` and included in the Mac app.
+- **[Tesseract](https://github.com/tesseract-ocr/tesseract)** elsewhere (free, open source), if it
+  is installed (`brew install tesseract`, `apt install tesseract-ocr`, or the Windows installer).
+
+The invisible text uses the DejaVu Sans font (free; its license is beside it in
+`src/main/resources`). A letter it lacks is written as its base letter (Ἐ as Ε), so the word can
+still be found.
 
 Files protected only against printing or copying (an "owner password") are combined, and the
 combined file is saved without those limits. Files that need a password to open cannot be used.
@@ -42,7 +58,8 @@ mvn package
 ```
 
 This runs the tests and makes `target/pdf-chapter-combiner.jar`, a single jar with everything
-it needs.
+it needs. On a Mac, also run `packaging/build-vision-helper.sh` (it needs Xcode's command line
+tools) so the jar can read scanned pages with Apple Vision.
 
 ## Run
 

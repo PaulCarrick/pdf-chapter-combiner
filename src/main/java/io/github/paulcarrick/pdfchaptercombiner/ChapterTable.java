@@ -28,6 +28,8 @@ public final class ChapterTable extends JTable {
   private static final int SIDE_GAP = 6;
   private static final int BADGE_SIZE = 30;
   private static final int TEXT_LEFT = SIDE_GAP + 14 + BADGE_SIZE + 14;
+  /** Width of the area at the right of a row holding the pencil that starts renaming. */
+  private static final int PENCIL_AREA = 48;
 
   private final ChapterTableModel chapterModel;
   private int hoverRow = -1;
@@ -65,9 +67,34 @@ public final class ChapterTable extends JTable {
       public void mouseExited(MouseEvent event) {
         setHoverRow(-1);
       }
+
+      @Override
+      public void mouseClicked(MouseEvent event) {
+        int row = rowAtPoint(event.getPoint());
+        if (row >= 0 && event.getClickCount() == 1 && event.getX() >= getWidth() - PENCIL_AREA) {
+          startRenaming(row);
+        }
+      }
     };
     addMouseMotionListener(hoverTracker);
     addMouseListener(hoverTracker);
+  }
+
+  /** Opens the title of the row for typing a new one. */
+  public void startRenaming(int row) {
+    if (row < 0 || row >= getRowCount()) {
+      return;
+    }
+    getSelectionModel().setSelectionInterval(row, row);
+    scrollRectToVisible(getCellRect(row, 0, true));
+    if (editCellAt(row, 0)) {
+      Component editor = getEditorComponent();
+      if (editor instanceof JComponent wrapper && wrapper.getComponentCount() > 0
+          && wrapper.getComponent(0) instanceof JTextField field) {
+        field.requestFocusInWindow();
+        field.selectAll();
+      }
+    }
   }
 
   private void setHoverRow(int row) {
@@ -189,7 +216,10 @@ public final class ChapterTable extends JTable {
       painter.drawString(number, badgeX + (BADGE_SIZE - badgeMetrics.stringWidth(number)) / 2,
           badgeY + (BADGE_SIZE + badgeMetrics.getAscent() - badgeMetrics.getDescent()) / 2);
 
-      int textWidth = getWidth() - TEXT_LEFT - 20;
+      int textWidth = getWidth() - TEXT_LEFT - PENCIL_AREA;
+      if (isSelected || row == hoverRow) {
+        drawPencil(painter, getWidth() - SIDE_GAP - 32, getHeight() / 2 - 8, isSelected ? Theme.ACCENT : Theme.MUTED_TEXT);
+      }
       painter.setFont(Theme.font(14f, true));
       painter.setColor(Theme.TEXT);
       painter.drawString(fit(painter, chapter.title(), textWidth), TEXT_LEFT, getHeight() / 2 - 2);
@@ -201,6 +231,23 @@ public final class ChapterTable extends JTable {
           : chapter.sourceName();
       painter.drawString(fit(painter, source, textWidth), TEXT_LEFT, getHeight() / 2 + 15);
       painter.dispose();
+    }
+
+    /** A small pencil, 16 pixels square, pointing down to the left. */
+    private void drawPencil(Graphics2D painter, int x, int y, Color color) {
+      Graphics2D drawing = (Graphics2D) painter.create();
+      drawing.translate(x + 8, y + 8);
+      drawing.rotate(Math.toRadians(45));
+      drawing.setColor(color);
+      drawing.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+      drawing.drawRoundRect(-3, -8, 6, 12, 2, 2);
+      drawing.drawLine(-3, -5, 3, -5);
+      java.awt.geom.Path2D tip = new java.awt.geom.Path2D.Float();
+      tip.moveTo(-3, 4);
+      tip.lineTo(0, 8);
+      tip.lineTo(3, 4);
+      drawing.draw(tip);
+      drawing.dispose();
     }
 
     private String partTitles() {

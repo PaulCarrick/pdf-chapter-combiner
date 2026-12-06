@@ -11,9 +11,11 @@ DIST="target/dist"
 WORK="target/packaging"
 
 mvn -q -B package
+packaging/build-vision-helper.sh
 rm -rf "$WORK" "$DIST/$NAME.app"
 mkdir -p "$WORK/input" "$DIST"
 cp target/pdf-chapter-combiner.jar "$WORK/input/"
+cp target/vision-ocr "$WORK/input/"
 
 java packaging/MakeIcon.java "$WORK/AppIcon.iconset"
 iconutil -c icns "$WORK/AppIcon.iconset" -o "$WORK/AppIcon.icns"
