@@ -30,4 +30,14 @@ class ChapterTitlesTest {
   void makesATitleFromTheFileName(String fileName, String title) {
     assertEquals(title, ChapterTitles.fromFileName(fileName));
   }
+
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = {
+      "02_The-Letters | The Letters",
+      "Vol.2 | Vol.2",
+      "Book/Part One/ | Part One",
+  })
+  void makesATitleFromTheFolderName(String folderName, String title) {
+    assertEquals(title, ChapterTitles.fromFolderName(folderName));
+  }
 }

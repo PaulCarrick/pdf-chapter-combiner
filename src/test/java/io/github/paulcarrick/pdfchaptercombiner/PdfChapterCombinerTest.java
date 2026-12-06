@@ -39,7 +39,7 @@ class PdfChapterCombinerTest {
 
     List<Chapter> chapters = List.of(
         Chapter.fromFile(first),
-        new Chapter(second, "The Middle Part"),
+        Chapter.fromFile(second).withTitle("The Middle Part"),
         Chapter.fromFile(third));
     PdfChapterCombiner.combine(chapters, output);
 
@@ -65,6 +65,35 @@ class PdfChapterCombinerTest {
   }
 
   @Test
+  void aChapterOfSeveralFilesHasABookmarkForEachFile() throws IOException {
+    Path opening = makePdf("Opening.pdf", "Opening", 1, List.of());
+    Path letterOne = makePdf("01 First letter.pdf", "First letter", 2, List.of("Greeting", "Body"));
+    Path letterTwo = makePdf("02 Second letter.pdf", "Second letter", 1, List.of());
+    Path output = folder.resolve("combined.pdf");
+
+    Chapter letters = new Chapter("Letters", List.of(
+        new ChapterPart(letterOne, "First letter"),
+        new ChapterPart(letterTwo, "Second letter")), "letters.zip: Letters");
+    PdfChapterCombiner.combine(List.of(Chapter.fromFile(opening), letters), output);
+
+    try (PDDocument combined = Loader.loadPDF(output.toFile())) {
+      assertEquals(4, combined.getNumberOfPages());
+      List<PDOutlineItem> chapterItems = children(combined.getDocumentCatalog().getDocumentOutline().children());
+      assertEquals(List.of("Opening", "Letters"), titles(chapterItems));
+      assertEquals(List.of(0, 1), pageIndexes(combined, chapterItems));
+
+      List<PDOutlineItem> partItems = children(chapterItems.get(1).children());
+      assertEquals(List.of("First letter", "Second letter"), titles(partItems));
+      assertEquals(List.of(1, 3), pageIndexes(combined, partItems));
+
+      List<PDOutlineItem> letterBookmarks = children(partItems.get(0).children());
+      assertEquals(List.of("Greeting", "Body"), titles(letterBookmarks));
+      assertEquals(List.of(1, 2), pageIndexes(combined, letterBookmarks));
+      assertTrue(pageText(combined, 3).contains("Second letter page 1"));
+    }
+  }
+
+  @Test
   void refusesAnEmptyList() {
     assertThrows(IllegalArgumentException.class,
         () -> PdfChapterCombiner.combine(List.of(), folder.resolve("out.pdf")));
@@ -79,9 +108,10 @@ class PdfChapterCombinerTest {
     assertTrue(problem.getMessage().contains("broken.pdf"));
   }
 
-  private Path makePdf(String fileName, String label, int pages, List<String> bookmarkTitles)
+  static Path makePdf(Path folder, String fileName, String label, int pages, List<String> bookmarkTitles)
       throws IOException {
     Path file = folder.resolve(fileName);
+    Files.createDirectories(file.getParent());
     try (PDDocument document = new PDDocument()) {
       PDType1Font font = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
       for (int pageNumber = 1; pageNumber <= pages; pageNumber++) {
@@ -112,13 +142,18 @@ class PdfChapterCombinerTest {
     return file;
   }
 
-  private static List<PDOutlineItem> children(Iterable<PDOutlineItem> items) {
+  private Path makePdf(String fileName, String label, int pages, List<String> bookmarkTitles)
+      throws IOException {
+    return makePdf(folder, fileName, label, pages, bookmarkTitles);
+  }
+
+  static List<PDOutlineItem> children(Iterable<PDOutlineItem> items) {
     List<PDOutlineItem> list = new ArrayList<>();
     items.forEach(list::add);
     return list;
   }
 
-  private static List<String> titles(List<PDOutlineItem> items) {
+  static List<String> titles(List<PDOutlineItem> items) {
     return items.stream().map(PDOutlineItem::getTitle).toList();
   }
 

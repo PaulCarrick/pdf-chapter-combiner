@@ -5,6 +5,7 @@ import java.awt.Cursor;
 import java.awt.FlowLayout;
 import java.awt.event.KeyEvent;
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -34,12 +35,13 @@ public final class CombinerWindow extends JFrame {
   private final Preferences preferences = Preferences.userNodeForPackage(CombinerWindow.class);
   private final ChapterTableModel model = new ChapterTableModel();
   private final JTable table = new JTable(model);
-  private final JButton addButton = new JButton("Add PDFs…");
+  private final JButton addButton = new JButton("Add files…");
   private final JButton removeButton = new JButton("Remove");
   private final JButton upButton = new JButton("Move up");
   private final JButton downButton = new JButton("Move down");
   private final JButton combineButton = new JButton("Combine and save…");
-  private final JLabel statusLabel = new JLabel("Add PDF files, put them in order, then combine them.");
+  private Path unpackFolder;
+  private final JLabel statusLabel = new JLabel("Add PDF or zip files, put them in order, then combine them.");
 
   public CombinerWindow() {
     super("PDF Chapter Combiner");
@@ -51,7 +53,7 @@ public final class CombinerWindow extends JFrame {
     table.setFillsViewportHeight(true);
     table.setRowHeight(table.getRowHeight() + 6);
     table.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
-    ChapterTransferHandler transferHandler = new ChapterTransferHandler(table, model);
+    ChapterTransferHandler transferHandler = new ChapterTransferHandler(table, model, this::addFiles);
     table.setTransferHandler(transferHandler);
     table.getColumnModel().getColumn(ChapterTableModel.NUMBER_COLUMN).setMaxWidth(50);
     table.getColumnModel().getColumn(ChapterTableModel.TITLE_COLUMN).setPreferredWidth(380);
@@ -89,7 +91,7 @@ public final class CombinerWindow extends JFrame {
     bottom.add(statusLabel, BorderLayout.CENTER);
     bottom.add(combineButton, BorderLayout.EAST);
 
-    JLabel hint = new JLabel("Drag rows to reorder them or drop PDF files here. "
+    JLabel hint = new JLabel("Drag rows to reorder them or drop PDF or zip files here. "
         + "Double-click a title to change it.");
     hint.setBorder(BorderFactory.createEmptyBorder(8, 8, 0, 8));
 
@@ -133,18 +135,48 @@ public final class CombinerWindow extends JFrame {
 
   private void chooseFiles() {
     JFileChooser chooser = new JFileChooser(lastFolder());
-    chooser.setDialogTitle("Add PDF files");
+    chooser.setDialogTitle("Add PDF or zip files");
     chooser.setMultiSelectionEnabled(true);
-    chooser.setFileFilter(new FileNameExtensionFilter("PDF files", "pdf"));
+    chooser.setFileFilter(new FileNameExtensionFilter("PDF and zip files", "pdf", "zip"));
     if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) {
       return;
     }
     File[] chosen = chooser.getSelectedFiles();
     rememberFolder(chooser.getCurrentDirectory());
-    List<Path> files = ChapterTransferHandler.pdfFilesOnly(List.of(chosen));
-    int insertAt = model.getRowCount();
-    model.addFiles(insertAt, files);
+    addFiles(model.getRowCount(), ChapterTransferHandler.usableFilesOnly(List.of(chosen)));
+  }
+
+  /** Adds the files at a row, unpacking zip files; a zip that cannot be used is reported and skipped. */
+  private void addFiles(int row, List<Path> files) {
+    List<Chapter> added = new ArrayList<>();
+    List<String> problems = new ArrayList<>();
+    for (Path file : files) {
+      try {
+        added.addAll(ChapterSources.chaptersOf(List.of(file), unpackFolder()));
+      } catch (IOException problem) {
+        problems.add(problem.getMessage());
+      }
+    }
+    int insertAt = Math.max(0, Math.min(row, model.getRowCount()));
+    model.addChapters(insertAt, added);
+    if (!added.isEmpty()) {
+      table.getSelectionModel().setSelectionInterval(insertAt, insertAt + added.size() - 1);
+    }
     statusLabel.setText(model.getRowCount() + " chapters.");
+    if (!problems.isEmpty()) {
+      JOptionPane.showMessageDialog(this, String.join("\n", problems), "Some files were not added",
+          JOptionPane.WARNING_MESSAGE);
+    }
+  }
+
+  /** A folder for unpacked zip files, deleted when the app closes. */
+  private Path unpackFolder() throws IOException {
+    if (unpackFolder == null) {
+      unpackFolder = Files.createTempDirectory("pdf-chapter-combiner-");
+      Path folder = unpackFolder;
+      Runtime.getRuntime().addShutdownHook(new Thread(() -> ChapterSources.deleteFolder(folder)));
+    }
+    return unpackFolder;
   }
 
   private void stopEditing() {
@@ -201,7 +233,9 @@ public final class CombinerWindow extends JFrame {
     }
     Path output = chosen.toPath().toAbsolutePath();
     for (Chapter chapter : chapters) {
-      if (chapter.file().toAbsolutePath().normalize().equals(output.normalize())) {
+      boolean replacesAPart = chapter.parts().stream()
+          .anyMatch(part -> part.file().toAbsolutePath().normalize().equals(output.normalize()));
+      if (replacesAPart) {
         JOptionPane.showMessageDialog(this,
             "The combined file cannot replace one of the files being combined.\nChoose another name.",
             "Choose another name", JOptionPane.WARNING_MESSAGE);

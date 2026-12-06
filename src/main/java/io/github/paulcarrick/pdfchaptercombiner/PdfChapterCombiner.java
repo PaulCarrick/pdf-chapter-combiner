@@ -18,8 +18,9 @@ import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDDocume
 import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem;
 
 /**
- * Combines PDF files into one. Each file becomes a chapter: a top-level bookmark pointing to
- * its first page, with the bookmarks the file already had nested under it.
+ * Combines PDF files into one. Each chapter gets a top-level bookmark pointing to its first page.
+ * A chapter of one file has that file's own bookmarks nested under it; a chapter of several files
+ * has a bookmark for each file, with that file's own bookmarks nested under it.
  */
 public final class PdfChapterCombiner {
   private PdfChapterCombiner() {
@@ -29,17 +30,19 @@ public final class PdfChapterCombiner {
     if (chapters.isEmpty()) {
       throw new IllegalArgumentException("There are no PDF files to combine.");
     }
-    List<PDDocument> sources = new ArrayList<>();
+    // Every document stays open until the combined file is saved, as it still reads from them.
+    List<PDDocument> openDocuments = new ArrayList<>();
     try (PDDocument combined = new PDDocument(IOUtils.createTempFileOnlyStreamCache())) {
       PDFMergerUtility merger = new PDFMergerUtility();
       for (Chapter chapter : chapters) {
-        PDDocument source = open(chapter.file());
-        sources.add(source);
-        if (source.getNumberOfPages() == 0) {
+        PDDocument chapterDocument = chapter.parts().size() == 1
+            ? open(chapter.parts().get(0).file(), openDocuments)
+            : joinParts(chapter.parts(), merger, openDocuments);
+        if (chapterDocument.getNumberOfPages() == 0) {
           continue;
         }
-        putBookmarksUnderChapter(source, chapter.title());
-        merger.appendDocument(combined, source);
+        putBookmarksUnder(chapterDocument, chapter.title());
+        merger.appendDocument(combined, chapterDocument);
       }
       if (combined.getNumberOfPages() == 0) {
         throw new IOException("The PDF files have no pages.");
@@ -48,15 +51,32 @@ public final class PdfChapterCombiner {
       catalog.setPageMode(PageMode.USE_OUTLINES);
       combined.save(output.toFile());
     } finally {
-      for (PDDocument source : sources) {
-        source.close();
+      for (PDDocument document : openDocuments) {
+        document.close();
       }
     }
   }
 
-  private static PDDocument open(Path file) throws IOException {
+  /** One document of the parts, each part under a bookmark of its own title. */
+  private static PDDocument joinParts(List<ChapterPart> parts, PDFMergerUtility merger,
+      List<PDDocument> openDocuments) throws IOException {
+    PDDocument joined = new PDDocument(IOUtils.createTempFileOnlyStreamCache());
+    openDocuments.add(joined);
+    for (ChapterPart part : parts) {
+      PDDocument partDocument = open(part.file(), openDocuments);
+      if (partDocument.getNumberOfPages() == 0) {
+        continue;
+      }
+      putBookmarksUnder(partDocument, part.title());
+      merger.appendDocument(joined, partDocument);
+    }
+    return joined;
+  }
+
+  private static PDDocument open(Path file, List<PDDocument> openDocuments) throws IOException {
     try {
       PDDocument document = Loader.loadPDF(file.toFile(), IOUtils.createTempFileOnlyStreamCache());
+      openDocuments.add(document);
       // A file with only an owner password (printing or copying limits) opens without one;
       // the combined file is saved without those limits.
       document.setAllSecurityToBeRemoved(true);
@@ -67,37 +87,37 @@ public final class PdfChapterCombiner {
   }
 
   /**
-   * Replaces the source's bookmarks with one bookmark for the chapter, holding the old ones.
-   * The merger then copies it into the combined file with its pages.
+   * Replaces the document's bookmarks with one bookmark to its first page, holding the old ones.
+   * The merger then copies it into the combined file with the pages.
    */
-  private static void putBookmarksUnderChapter(PDDocument source, String title) {
-    PDDocumentCatalog catalog = source.getDocumentCatalog();
+  private static void putBookmarksUnder(PDDocument document, String title) {
+    PDDocumentCatalog catalog = document.getDocumentCatalog();
     PDDocumentOutline oldOutline = catalog.getDocumentOutline();
 
-    PDOutlineItem chapterItem = new PDOutlineItem();
-    chapterItem.setTitle(title);
+    PDOutlineItem newItem = new PDOutlineItem();
+    newItem.setTitle(title);
     PDPageFitDestination destination = new PDPageFitDestination();
-    destination.setPage(source.getPage(0));
-    chapterItem.setDestination(destination);
+    destination.setPage(document.getPage(0));
+    newItem.setDestination(destination);
 
     if (oldOutline != null && oldOutline.getFirstChild() != null) {
-      COSDictionary chapterDictionary = chapterItem.getCOSObject();
+      COSDictionary newDictionary = newItem.getCOSObject();
       COSDictionary oldDictionary = oldOutline.getCOSObject();
       COSBase first = oldDictionary.getDictionaryObject(COSName.FIRST);
       COSBase last = oldDictionary.getDictionaryObject(COSName.LAST);
-      chapterDictionary.setItem(COSName.FIRST, first);
-      chapterDictionary.setItem(COSName.LAST, last);
+      newDictionary.setItem(COSName.FIRST, first);
+      newDictionary.setItem(COSName.LAST, last);
       int childCount = 0;
       for (PDOutlineItem child : oldOutline.children()) {
-        child.getCOSObject().setItem(COSName.PARENT, chapterDictionary);
+        child.getCOSObject().setItem(COSName.PARENT, newDictionary);
         childCount++;
       }
-      // A negative count shows the chapter closed, so the list of chapters stays short.
-      chapterDictionary.setInt(COSName.COUNT, -childCount);
+      // A negative count shows the bookmark closed, so the list of chapters stays short.
+      newDictionary.setInt(COSName.COUNT, -childCount);
     }
 
     PDDocumentOutline newOutline = new PDDocumentOutline();
-    newOutline.addLast(chapterItem);
+    newOutline.addLast(newItem);
     catalog.setDocumentOutline(newOutline);
   }
 }

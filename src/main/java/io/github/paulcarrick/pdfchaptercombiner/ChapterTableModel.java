@@ -19,14 +19,14 @@ public final class ChapterTableModel extends AbstractTableModel {
   }
 
   public void addFiles(int index, List<Path> files) {
-    int insertAt = Math.max(0, Math.min(index, chapters.size()));
-    List<Chapter> added = new ArrayList<>();
-    for (Path file : files) {
-      added.add(Chapter.fromFile(file));
-    }
+    addChapters(index, files.stream().map(Chapter::fromFile).toList());
+  }
+
+  public void addChapters(int index, List<Chapter> added) {
     if (added.isEmpty()) {
       return;
     }
+    int insertAt = Math.max(0, Math.min(index, chapters.size()));
     chapters.addAll(insertAt, added);
     fireTableDataChanged();
   }
@@ -86,7 +86,7 @@ public final class ChapterTableModel extends AbstractTableModel {
     return switch (column) {
       case NUMBER_COLUMN -> row + 1;
       case TITLE_COLUMN -> chapter.title();
-      default -> chapter.file().getFileName().toString();
+      default -> chapter.description();
     };
   }
 
@@ -97,11 +97,13 @@ public final class ChapterTableModel extends AbstractTableModel {
     }
     Chapter chapter = chapters.get(row);
     String title = value == null ? "" : value.toString().strip();
-    chapters.set(row, new Chapter(chapter.file(), title.isEmpty() ? chapter.title() : title));
+    if (!title.isEmpty()) {
+      chapters.set(row, chapter.withTitle(title));
+    }
     fireTableCellUpdated(row, column);
   }
 
-  public Path fileAt(int row) {
-    return chapters.get(row).file();
+  public Chapter chapterAt(int row) {
+    return chapters.get(row);
   }
 }

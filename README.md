@@ -8,8 +8,14 @@ first page, and any bookmarks the file already had are kept, nested under its ch
 
 ## What it does
 
-- **Add PDFs…** opens a file chooser where you can pick several files at once. You can also
-  drag PDF files from the Finder (or Explorer) onto the list.
+- **Add files…** opens a file chooser where you can pick several PDF or zip files at once.
+  You can also drag them from the Finder (or Explorer) onto the list.
+- A **zip file** is unpacked (into a temporary folder that is deleted when the app closes):
+  - a PDF at the top of the zip is used as if you had added it yourself;
+  - a folder at the top of the zip becomes one chapter, titled from the folder's name. When it
+    holds several PDFs, each gets a bookmark of its own under the chapter, titled from its file
+    name, in the order of their names. PDFs in folders below it go into the same chapter.
+  - Files that are not PDFs, and the hidden files a Mac adds to zips, are left out.
 - Put the chapters in order by dragging rows, or with **Move up** and **Move down**.
   **Remove** (or the Delete key) takes a file out of the list.
 - Each chapter's title starts as its file name, tidied: the `.pdf` is dropped, underscores
@@ -18,7 +24,8 @@ first page, and any bookmarks the file already had are kept, nested under its ch
   A plain number followed by a space is kept, so `2 Corinthians.pdf` stays "2 Corinthians".
   Double-click a title to change it.
 - **Combine and save…** asks where to save the result and writes one PDF. It opens with the
-  bookmarks panel showing; each chapter's own bookmarks start folded under it.
+  bookmarks panel showing; the bookmarks each file already had start folded under its chapter
+  (or under its own bookmark, for a chapter made from a zip folder).
 
 Files protected only against printing or copying (an "owner password") are combined, and the
 combined file is saved without those limits. Files that need a password to open cannot be used.
@@ -59,9 +66,10 @@ pages and the bookmarks together. See
 mvn test
 ```
 
-The tests check the titles made from file names, the reordering of the list, and a real
-merge: they make small PDFs (one with bookmarks of its own), combine them, and check the
-pages, the chapter bookmarks and where each points.
+The tests check the titles made from file and folder names, the reordering of the list, the
+unpacking of zip files (including one that tries to write outside its folder), and real merges:
+they make small PDFs and zips, combine them, and check the pages, the chapter and part bookmarks
+and where each points.
 
 ## License
 

@@ -8,22 +8,28 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import javax.swing.JComponent;
 import javax.swing.JTable;
 import javax.swing.TransferHandler;
 
-/** Drag rows to reorder them, or drop PDF files from the Finder or Explorer onto the list. */
+/** Drag rows to reorder them, or drop PDF or zip files from the Finder or Explorer onto the list. */
 public final class ChapterTransferHandler extends TransferHandler {
   private static final DataFlavor ROWS_FLAVOR =
       new DataFlavor(int[].class, "Chapter rows");
 
+  /** Adds dropped files at a row; the window unpacks zip files and reports problems. */
+  public interface FileAdder {
+    void addFiles(int row, List<Path> files);
+  }
+
   private final JTable table;
   private final ChapterTableModel model;
+  private final FileAdder fileAdder;
 
-  public ChapterTransferHandler(JTable table, ChapterTableModel model) {
+  public ChapterTransferHandler(JTable table, ChapterTableModel model, FileAdder fileAdder) {
     this.table = table;
     this.model = model;
+    this.fileAdder = fileAdder;
   }
 
   @Override
@@ -77,11 +83,11 @@ public final class ChapterTransferHandler extends TransferHandler {
       }
       @SuppressWarnings("unchecked")
       List<File> files = (List<File>) support.getTransferable().getTransferData(DataFlavor.javaFileListFlavor);
-      List<Path> pdfFiles = pdfFilesOnly(files);
-      if (pdfFiles.isEmpty()) {
+      List<Path> usableFiles = usableFilesOnly(files);
+      if (usableFiles.isEmpty()) {
         return false;
       }
-      model.addFiles(target, pdfFiles);
+      fileAdder.addFiles(target, usableFiles);
       return true;
     } catch (UnsupportedFlavorException | IOException problem) {
       return false;
@@ -95,13 +101,15 @@ public final class ChapterTransferHandler extends TransferHandler {
     return model.getRowCount();
   }
 
-  static List<Path> pdfFilesOnly(List<File> files) {
-    List<Path> pdfFiles = new ArrayList<>();
+  /** The PDF and zip files among the files, in their order. */
+  static List<Path> usableFilesOnly(List<File> files) {
+    List<Path> usableFiles = new ArrayList<>();
     for (File file : files) {
-      if (file.isFile() && file.getName().toLowerCase(Locale.ROOT).endsWith(".pdf")) {
-        pdfFiles.add(file.toPath());
+      Path path = file.toPath();
+      if (file.isFile() && (ChapterSources.isPdf(path) || ChapterSources.isZip(path))) {
+        usableFiles.add(path);
       }
     }
-    return pdfFiles;
+    return usableFiles;
   }
 }
