@@ -17,7 +17,14 @@ first page, and any bookmarks the file already had are kept, nested under its ch
 
   The first time, macOS refuses to open it (it is not signed with an Apple developer
   certificate): open System Settings, Privacy & Security, and click **Open Anyway**.
-- **Any computer with Java 17 or newer** (Windows, Linux):
+- **Windows:**
+  [PDF-Chapter-Combiner-Windows.zip](https://github.com/PaulCarrick/pdf-chapter-combiner/releases/latest/download/PDF-Chapter-Combiner-Windows.zip).
+  Unzip it anywhere (for example into your Documents folder) and run
+  `PDF Chapter Combiner.exe` in the folder. It carries its own Java. Windows may warn that it
+  comes from an unknown publisher (it is not signed): choose **More info**, then **Run anyway**.
+  To make scanned pages searchable, install
+  [Tesseract for Windows](https://github.com/UB-Mannheim/tesseract/wiki).
+- **Any computer with Java 17 or newer** (Linux, or anywhere else):
   [pdf-chapter-combiner.jar](https://github.com/PaulCarrick/pdf-chapter-combiner/releases/latest/download/pdf-chapter-combiner.jar).
   Run it with `java -jar pdf-chapter-combiner.jar`. To make scanned pages searchable this way,
   install Tesseract (see below).
@@ -102,6 +109,11 @@ for Apple Silicon Macs (for example Homebrew's, `brew install openjdk`, then
 (x86_64) JDK for Intel Macs. `java -XshowSettings:properties -version 2>&1 | grep os.arch` says which.
 The Intel disk image is named `PDF-Chapter-Combiner-Intel.dmg`. Either app reads scanned pages
 with Apple Vision: the `vision-ocr` helper is built for both kinds of Mac.
+
+On Windows, `packaging/build-windows-app.sh` (in Git Bash) makes the Windows app and
+`target/dist/PDF-Chapter-Combiner-Windows.zip`. jpackage builds only for the system it runs on,
+so the releases' Windows zip is built by GitHub Actions (`.github/workflows/windows.yml`) when a
+release is published, or by hand from the Actions tab.
 
 The app is signed only "ad hoc", for the Mac it was built on. Another Mac that gets it by
 download will refuse it the first time: open System Settings, Privacy & Security, and click

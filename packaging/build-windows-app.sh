@@ -34,5 +34,8 @@ jpackage \
     --dest "$DIST"
 echo "Made $DIST/$NAME"
 
-(cd "$DIST" && powershell -NoProfile -Command "Compress-Archive -Path '$NAME' -DestinationPath 'PDF-Chapter-Combiner-Windows.zip'")
+# PowerShell 7 (pwsh) where there is one: Windows PowerShell 5 writes the paths in the zip with
+# backslashes, which other unzip tools do not take as folders.
+POWERSHELL="$(command -v pwsh || command -v powershell)"
+(cd "$DIST" && "$POWERSHELL" -NoProfile -Command "Compress-Archive -Path '$NAME' -DestinationPath 'PDF-Chapter-Combiner-Windows.zip'")
 echo "Made $DIST/PDF-Chapter-Combiner-Windows.zip"
