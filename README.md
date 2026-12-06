@@ -78,10 +78,15 @@ packaging/build-mac-app.sh --dmg    # and a disk image to share
 
 The app carries its own small Java runtime (about 75 MB), so it runs on Macs without Java.
 Drag it into Applications to install it. It needs a JDK 17 or newer to build (for `jpackage`).
+The app is built for the processor of the JDK that builds it: use an Apple Silicon (arm64) JDK
+for Apple Silicon Macs (for example Homebrew's, `brew install openjdk`, then
+`export JAVA_HOME="$(brew --prefix openjdk)/libexec/openjdk.jdk/Contents/Home"`), or an Intel
+(x86_64) JDK for Intel Macs. `java -XshowSettings:properties -version 2>&1 | grep os.arch` says which.
 
 The app is signed only "ad hoc", for the Mac it was built on. Another Mac that gets it by
-download will refuse it the first time: Control-click (or right-click) the app, choose Open, then
-Open again. Getting rid of that step needs an Apple Developer ID and notarization.
+download will refuse it the first time: open System Settings, Privacy & Security, and click
+Open Anyway beside the message about PDF Chapter Combiner (on macOS 14 and earlier,
+Control-click the app and choose Open instead). Getting rid of that step needs an Apple Developer ID and notarization.
 
 ## How it works
 
