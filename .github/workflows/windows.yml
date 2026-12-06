@@ -1,0 +1,51 @@
+# Builds the Windows app on a Windows machine (jpackage builds only for the system it runs on)
+# and attaches PDF-Chapter-Combiner-Windows.zip to a release: by itself when a release is
+# published, or by hand from the Actions tab ("Run workflow", naming the release's tag).
+name: Windows app
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the release to attach the Windows app to
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # A release builds its own tag; a run by hand builds the branch it was started on.
+          ref: ${{ github.event.release.tag_name || github.ref }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Build the app
+        shell: bash
+        run: packaging/build-windows-app.sh
+
+      - name: Check that the app starts
+        shell: pwsh
+        run: |
+          $app = Start-Process -FilePath "target/dist/PDF Chapter Combiner/PDF Chapter Combiner.exe" -PassThru
+          Start-Sleep -Seconds 15
+          if ($app.HasExited) { throw "The app closed by itself (exit code $($app.ExitCode))." }
+          Stop-Process -Id $app.Id
+          Write-Output "The app was still running after 15 seconds."
+
+      - name: Attach it to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: gh release upload "$TAG" target/dist/PDF-Chapter-Combiner-Windows.zip --clobber --repo "$GITHUB_REPOSITORY"
