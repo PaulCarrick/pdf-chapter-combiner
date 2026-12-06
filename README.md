@@ -22,8 +22,31 @@ first page, and any bookmarks the file already had are kept, nested under its ch
   Unzip it anywhere (for example into your Documents folder) and run
   `PDF Chapter Combiner.exe` in the folder. It carries its own Java. Windows may warn that it
   comes from an unknown publisher (it is not signed): choose **More info**, then **Run anyway**.
-- **Any computer with Java 17 or newer** (Linux, or anywhere else; on Windows and Macs the apps
-  above are easier):
+- **Linux:** each carries its own Java. Pick x86_64 for most PCs and servers, ARM (aarch64) for
+  ARM machines such as AWS Graviton and Raspberry Pi.
+  - Debian, Ubuntu and their relatives:
+    [x86_64 (amd64)](https://github.com/PaulCarrick/pdf-chapter-combiner/releases/latest/download/pdf-chapter-combiner_amd64.deb),
+    [ARM (arm64)](https://github.com/PaulCarrick/pdf-chapter-combiner/releases/latest/download/pdf-chapter-combiner_arm64.deb).
+    Install with `sudo apt install ./pdf-chapter-combiner_amd64.deb`.
+  - Fedora, RHEL, AlmaLinux, Rocky and Amazon Linux:
+    [x86_64](https://github.com/PaulCarrick/pdf-chapter-combiner/releases/latest/download/pdf-chapter-combiner.x86_64.rpm),
+    [ARM (aarch64)](https://github.com/PaulCarrick/pdf-chapter-combiner/releases/latest/download/pdf-chapter-combiner.aarch64.rpm).
+    Install with `sudo dnf install ./pdf-chapter-combiner.x86_64.rpm`.
+  - Any other Linux (openSUSE, Arch ...), with no install:
+    [x86_64](https://github.com/PaulCarrick/pdf-chapter-combiner/releases/latest/download/PDF-Chapter-Combiner-Linux-x86_64.tar.gz),
+    [ARM](https://github.com/PaulCarrick/pdf-chapter-combiner/releases/latest/download/PDF-Chapter-Combiner-Linux-aarch64.tar.gz).
+    Unpack it anywhere and run `"PDF Chapter Combiner/bin/PDF Chapter Combiner"`.
+  - Alpine Linux:
+    [x86_64](https://github.com/PaulCarrick/pdf-chapter-combiner/releases/latest/download/PDF-Chapter-Combiner-Alpine-x86_64.tar.gz),
+    [ARM](https://github.com/PaulCarrick/pdf-chapter-combiner/releases/latest/download/PDF-Chapter-Combiner-Alpine-aarch64.tar.gz).
+    First `apk add fontconfig ttf-dejavu libx11 libxext libxi libxrender libxtst alsa-lib freetype
+    giflib libjpeg-turbo lcms2 libpng`, then unpack it and run it as above.
+
+  The packages install into `/opt/pdf-chapter-combiner`, with an entry in the applications menu
+  (under Office). To make scanned pages searchable on Linux, also install Tesseract
+  (`sudo apt install tesseract-ocr`, `sudo dnf install tesseract`, `apk add tesseract-ocr
+  tesseract-ocr-data-eng`).
+- **Any computer with Java 17 or newer** (on Windows, Macs and Linux the apps above are easier):
   [pdf-chapter-combiner.jar](https://github.com/PaulCarrick/pdf-chapter-combiner/releases/latest/download/pdf-chapter-combiner.jar).
   Run it with `java -jar pdf-chapter-combiner.jar`. On Windows it reads scanned pages with Windows'
   own text recognition; elsewhere, install Tesseract for that (see below).
@@ -115,6 +138,13 @@ for Apple Silicon Macs (for example Homebrew's, `brew install openjdk`, then
 (x86_64) JDK for Intel Macs. `java -XshowSettings:properties -version 2>&1 | grep os.arch` says which.
 The Intel disk image is named `PDF-Chapter-Combiner-Intel.dmg`. Either app reads scanned pages
 with Apple Vision: the `vision-ocr` helper is built for both kinds of Mac.
+
+On Linux, `packaging/build-linux-app.sh` makes the `.tar.gz`, `.deb` and `.rpm` for its own processor,
+and `packaging/build-linux-in-container.sh` runs it in the right container for each (Debian 12 for the
+`.deb` and `.tar.gz`, AlmaLinux 9 for the `.rpm`, Alpine for the Alpine build), so the packages ask for
+libraries by the names those systems use. GitHub Actions (`.github/workflows/linux.yml`) builds them for
+x86_64 and ARM, installs and starts each one on Debian, Ubuntu, Amazon Linux, Fedora, AlmaLinux and
+Alpine (`packaging/test-linux-package.sh`), and only then attaches them to the release.
 
 On Windows, `packaging/build-windows-app.sh` (in Git Bash) makes the Windows app and
 `target/dist/PDF-Chapter-Combiner-Windows.zip`. jpackage builds only for the system it runs on,

@@ -1,0 +1,19 @@
+#!/bin/sh
+# After installing the deb: put the app in the applications menu. (jpackage's own script fails when
+# the system has no menu folder yet, as on servers and in containers, and stops the install.)
+set -e
+
+case "$1" in
+  configure)
+    mkdir -p /usr/share/applications /usr/share/desktop-directories
+    xdg-desktop-menu install /opt/pdf-chapter-combiner/lib/pdf-chapter-combiner-PDF_Chapter_Combiner.desktop || true
+    ;;
+  abort-upgrade|abort-remove|abort-deconfigure)
+    ;;
+  *)
+    echo "postinst called with unknown argument \`$1'" >&2
+    exit 1
+    ;;
+esac
+
+exit 0

@@ -1,0 +1,17 @@
+#!/bin/sh
+# Before removing the deb: take the app out of the applications menu (never stopping the removal).
+set -e
+
+case "$1" in
+  remove|upgrade|deconfigure)
+    xdg-desktop-menu uninstall /opt/pdf-chapter-combiner/lib/pdf-chapter-combiner-PDF_Chapter_Combiner.desktop || true
+    ;;
+  failed-upgrade)
+    ;;
+  *)
+    echo "prerm called with unknown argument \`$1'" >&2
+    exit 1
+    ;;
+esac
+
+exit 0

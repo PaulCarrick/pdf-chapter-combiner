@@ -1,0 +1,92 @@
+# Builds the Linux packages (x86_64 and aarch64), installs and starts each one on the Linux systems
+# it is for, and only then attaches them to a release: by itself when a release is published, or by
+# hand from the Actions tab ("Run workflow", naming the release's tag).
+name: Linux packages
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the release to attach the Linux packages to
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        processor: [x86_64, aarch64]
+        system:
+          - { image: "debian:12", kinds: "tar deb", label: debian }
+          - { image: "almalinux:9", kinds: "rpm", label: rpm }
+          - { image: "alpine:3.20", kinds: "alpine", label: alpine }
+    runs-on: ${{ matrix.processor == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # A release builds its own tag; a run by hand builds the branch it was started on.
+          ref: ${{ github.event.release.tag_name || github.ref }}
+      - name: Build in ${{ matrix.system.image }}
+        run: |
+          mkdir -p dist
+          docker run --rm -v "$PWD:/source:ro" -v "$PWD/dist:/out" ${{ matrix.system.image }} \
+            sh /source/packaging/build-linux-in-container.sh ${{ matrix.system.kinds }}
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.processor }}-${{ matrix.system.label }}
+          path: dist/*
+
+  test:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { processor: x86_64, image: "debian:12", file: pdf-chapter-combiner_amd64.deb }
+          - { processor: x86_64, image: "ubuntu:24.04", file: pdf-chapter-combiner_amd64.deb }
+          - { processor: x86_64, image: "ubuntu:22.04", file: pdf-chapter-combiner_amd64.deb }
+          - { processor: x86_64, image: "amazonlinux:2023", file: pdf-chapter-combiner.x86_64.rpm }
+          - { processor: x86_64, image: "fedora:41", file: pdf-chapter-combiner.x86_64.rpm }
+          - { processor: x86_64, image: "almalinux:8", file: pdf-chapter-combiner.x86_64.rpm }
+          - { processor: x86_64, image: "opensuse/leap:15.6", file: pdf-chapter-combiner.x86_64.rpm }
+          - { processor: x86_64, image: "debian:12-slim", file: PDF-Chapter-Combiner-Linux-x86_64.tar.gz }
+          - { processor: x86_64, image: "alpine:3.20", file: PDF-Chapter-Combiner-Alpine-x86_64.tar.gz }
+          - { processor: aarch64, image: "ubuntu:24.04", file: pdf-chapter-combiner_arm64.deb }
+          - { processor: aarch64, image: "amazonlinux:2023", file: pdf-chapter-combiner.aarch64.rpm }
+          - { processor: aarch64, image: "alpine:3.20", file: PDF-Chapter-Combiner-Alpine-aarch64.tar.gz }
+    runs-on: ${{ matrix.processor == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || github.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: linux-${{ matrix.processor }}-*
+          merge-multiple: true
+          path: dist
+      - name: Install and start it on ${{ matrix.image }}
+        run: |
+          docker run --rm -v "$PWD/dist:/dist:ro" -v "$PWD/packaging:/packaging:ro" ${{ matrix.image }} \
+            sh /packaging/test-linux-package.sh /dist/${{ matrix.file }}
+
+  release:
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: linux-*
+          merge-multiple: true
+          path: dist
+      - name: Attach them to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          ls -la dist
+          gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
