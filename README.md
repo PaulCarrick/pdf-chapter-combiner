@@ -6,6 +6,20 @@ first page, and any bookmarks the file already had are kept, nested under its ch
 
 ![The PDF Chapter Combiner window](docs/screenshot.png)
 
+## Download
+
+- **Mac (Apple Silicon, M1 and later):**
+  [PDF Chapter Combiner-1.0.0.dmg](https://github.com/PaulCarrick/pdf-chapter-combiner/releases/download/v1.0.0/PDF.Chapter.Combiner-1.0.0.dmg).
+  Open it and drag the app to Applications. Nothing else to install: it carries its own Java.
+  The first time, macOS refuses to open it (it is not signed with an Apple developer
+  certificate): open System Settings, Privacy & Security, and click **Open Anyway**.
+- **Any computer with Java 17 or newer** (Windows, Linux, Intel Macs):
+  [pdf-chapter-combiner.jar](https://github.com/PaulCarrick/pdf-chapter-combiner/releases/latest/download/pdf-chapter-combiner.jar).
+  Run it with `java -jar pdf-chapter-combiner.jar`. To make scanned pages searchable this way,
+  install Tesseract (see below).
+
+Other versions and release notes: [Releases](https://github.com/PaulCarrick/pdf-chapter-combiner/releases).
+
 ## What it does
 
 - **Add files…** opens a file chooser where you can pick several PDF or zip files at once.
