@@ -9,7 +9,7 @@ first page, and any bookmarks the file already had are kept, nested under its ch
 ## Download
 
 - **Mac (Apple Silicon, M1 and later):**
-  [PDF Chapter Combiner-1.0.0.dmg](https://github.com/PaulCarrick/pdf-chapter-combiner/releases/download/v1.0.0/PDF.Chapter.Combiner-1.0.0.dmg).
+  [PDF-Chapter-Combiner.dmg](https://github.com/PaulCarrick/pdf-chapter-combiner/releases/latest/download/PDF-Chapter-Combiner.dmg).
   Open it and drag the app to Applications. Nothing else to install: it carries its own Java.
   The first time, macOS refuses to open it (it is not signed with an Apple developer
   certificate): open System Settings, Privacy & Security, and click **Open Anyway**.

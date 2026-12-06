@@ -45,10 +45,12 @@ echo "Made $DIST/$NAME.app"
 if [[ "${1:-}" == "--dmg" ]]; then
   # Made with hdiutil from a copy of the signed app beside a link to Applications. (jpackage's own
   # disk image changes the app after it is signed, so macOS would call the downloaded app damaged.)
-  rm -rf "$WORK/dmg" "$DIST/$NAME-$VERSION.dmg"
+  # A name without spaces or version, so a link to the latest release's disk image never changes.
+  DMG="$DIST/PDF-Chapter-Combiner.dmg"
+  rm -rf "$WORK/dmg" "$DMG"
   mkdir -p "$WORK/dmg"
   ditto "$DIST/$NAME.app" "$WORK/dmg/$NAME.app"
   ln -s /Applications "$WORK/dmg/Applications"
-  hdiutil create -quiet -volname "$NAME" -srcfolder "$WORK/dmg" -format UDZO "$DIST/$NAME-$VERSION.dmg"
-  echo "Made $DIST/$NAME-$VERSION.dmg"
+  hdiutil create -quiet -volname "$NAME" -srcfolder "$WORK/dmg" -format UDZO "$DMG"
+  echo "Made $DMG"
 fi
