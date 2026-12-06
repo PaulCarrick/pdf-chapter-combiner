@@ -52,6 +52,20 @@ java -jar target/pdf-chapter-combiner.jar
 
 On macOS and Windows you can usually also double-click the jar.
 
+## Make a Mac app
+
+```bash
+packaging/build-mac-app.sh          # target/dist/PDF Chapter Combiner.app
+packaging/build-mac-app.sh --dmg    # and a disk image to share
+```
+
+The app carries its own small Java runtime (about 75 MB), so it runs on Macs without Java.
+Drag it into Applications to install it. It needs a JDK 17 or newer to build (for `jpackage`).
+
+The app is signed only "ad hoc", for the Mac it was built on. Another Mac that gets it by
+download will refuse it the first time: Control-click (or right-click) the app, choose Open, then
+Open again. Getting rid of that step needs an Apple Developer ID and notarization.
+
 ## How it works
 
 The window uses [FlatLaf](https://www.formdev.com/flatlaf/) (Apache 2.0) with the
