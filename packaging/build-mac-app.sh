@@ -43,11 +43,12 @@ codesign --verify --deep --strict "$DIST/$NAME.app"
 echo "Made $DIST/$NAME.app"
 
 if [[ "${1:-}" == "--dmg" ]]; then
-  # Made from the finished app, in a folder of its own: jpackage clears the folder it writes a
-  # disk image to, which would delete the app.
+  # Made with hdiutil from a copy of the signed app beside a link to Applications. (jpackage's own
+  # disk image changes the app after it is signed, so macOS would call the downloaded app damaged.)
   rm -rf "$WORK/dmg" "$DIST/$NAME-$VERSION.dmg"
-  jpackage --type dmg --name "$NAME" --app-version "$VERSION" \
-    --app-image "$DIST/$NAME.app" --dest "$WORK/dmg"
-  mv "$WORK/dmg/$NAME-$VERSION.dmg" "$DIST/"
+  mkdir -p "$WORK/dmg"
+  ditto "$DIST/$NAME.app" "$WORK/dmg/$NAME.app"
+  ln -s /Applications "$WORK/dmg/Applications"
+  hdiutil create -quiet -volname "$NAME" -srcfolder "$WORK/dmg" -format UDZO "$DIST/$NAME-$VERSION.dmg"
   echo "Made $DIST/$NAME-$VERSION.dmg"
 fi
