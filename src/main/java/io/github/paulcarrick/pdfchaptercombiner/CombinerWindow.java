@@ -128,6 +128,21 @@ public final class CombinerWindow extends JFrame {
     downButton.addActionListener(event -> moveSelected(1));
     combineButton.addActionListener(event -> combine());
 
+    // Help: the button at the top right, F1 anywhere, and on a Mac the Help menu (Command-?).
+    getRootPane().registerKeyboardAction(event -> openHelp(),
+        KeyStroke.getKeyStroke(KeyEvent.VK_F1, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
+    if (isMac) {
+      javax.swing.JMenuBar menuBar = new javax.swing.JMenuBar();
+      javax.swing.JMenu helpMenu = new javax.swing.JMenu("Help");
+      javax.swing.JMenuItem helpItem = new javax.swing.JMenuItem("PDF Chapter Combiner Help");
+      helpItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_SLASH,
+          java.awt.event.InputEvent.META_DOWN_MASK | java.awt.event.InputEvent.SHIFT_DOWN_MASK));
+      helpItem.addActionListener(event -> openHelp());
+      helpMenu.add(helpItem);
+      menuBar.add(helpMenu);
+      setJMenuBar(menuBar);
+    }
+
     JPanel page = new JPanel(new BorderLayout(0, 14));
     page.setBackground(Theme.PAGE_BACKGROUND);
     page.setBorder(BorderFactory.createEmptyBorder(isMac ? 40 : 22, 26, 22, 26));
@@ -147,6 +162,10 @@ public final class CombinerWindow extends JFrame {
     updateButtons();
   }
 
+  private void openHelp() {
+    HelpWindow.open(this, recognizer);
+  }
+
   private JComponent header() {
     JLabel badge = new JLabel(Icons.appBadge(44));
 
@@ -164,11 +183,22 @@ public final class CombinerWindow extends JFrame {
     words.add(Box.createVerticalStrut(2));
     words.add(subtitle);
 
+    JButton helpButton = new JButton("?  Help");
+    helpButton.putClientProperty(STYLE, Theme.quietButtonStyle());
+    helpButton.setFont(Theme.font(13f, true));
+    helpButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+    helpButton.setToolTipText("How to use PDF Chapter Combiner (F1)");
+    helpButton.addActionListener(event -> openHelp());
+    JPanel helpPlace = new JPanel(new java.awt.GridBagLayout());
+    helpPlace.setOpaque(false);
+    helpPlace.add(helpButton);
+
     JPanel header = new JPanel(new BorderLayout(14, 0));
     header.setOpaque(false);
     header.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
     header.add(badge, BorderLayout.WEST);
     header.add(words, BorderLayout.CENTER);
+    header.add(helpPlace, BorderLayout.EAST);
     return header;
   }
 

@@ -48,6 +48,8 @@ Other versions and release notes: [Releases](https://github.com/PaulCarrick/pdf-
   A plain number followed by a space is kept, so `2 Corinthians.pdf` stays "2 Corinthians".
   To change a title, click the pencil at the right of its row, press **Rename** (or Enter or F2),
   or double-click it.
+- **Help** (at the top right, or F1; on a Mac also Help in the menu bar, Command-?) explains
+  everything in the app. Its text is `src/main/resources/.../help.html`.
 - **Combine and save…** asks where to save the result and writes one PDF. It opens with the
   bookmarks panel showing; the bookmarks each file already had start folded under its chapter
   (or under its own bookmark, for a chapter made from a zip folder).

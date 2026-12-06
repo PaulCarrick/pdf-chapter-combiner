@@ -1,0 +1,147 @@
+<html>
+<head>
+<style>
+  body { color: #111827; margin: 0; }
+  h1 { font-size: 20px; margin-top: 0; margin-bottom: 4px; color: #111827; }
+  h2 { font-size: 15px; margin-top: 22px; margin-bottom: 6px; color: #4F46E5; }
+  p { margin-top: 0; margin-bottom: 8px; }
+  ul, ol { margin-top: 0; margin-bottom: 8px; margin-left: 22px; }
+  li { margin-bottom: 4px; }
+  .lead { color: #6B7280; margin-bottom: 14px; }
+  .note { background-color: #EEF2FF; padding: 8px; margin-bottom: 10px; }
+  .contents { margin-bottom: 4px; }
+  .contents td { padding-right: 22px; }
+  td { padding-top: 3px; padding-bottom: 3px; padding-right: 14px; vertical-align: top; }
+  .key { font-weight: bold; white-space: nowrap; }
+  .example { color: #374151; }
+  .small { color: #6B7280; font-size: 11px; }
+  a { color: #4F46E5; }
+</style>
+</head>
+<body>
+
+<h1>PDF Chapter Combiner Help</h1>
+<p class="lead">Version {{VERSION}}. Combine several PDF files into one PDF, each file a chapter with its own bookmark.</p>
+
+<table class="contents">
+  <tr><td><a href="#start">Getting started</a></td><td><a href="#adding">Adding files</a></td><td><a href="#zips">Zip files</a></td></tr>
+  <tr><td><a href="#order">Order and removing</a></td><td><a href="#titles">Chapter titles</a></td><td><a href="#combining">Combining</a></td></tr>
+  <tr><td><a href="#scans">Searchable scanned pages</a></td><td><a href="#keys">Keyboard shortcuts</a></td><td><a href="#problems">If something goes wrong</a></td></tr>
+  <tr><td><a href="#about">About</a></td></tr>
+</table>
+
+<h2><a name="start"></a>Getting started</h2>
+<ol>
+  <li>Click <b>+ Add files</b>, or drag PDF or zip files onto the list.</li>
+  <li>Put the chapters in the order you want, by dragging them or with <b>Up</b> and <b>Down</b>.</li>
+  <li>Check each chapter's title, and rename any that need it.</li>
+  <li>Click <b>Combine and save&hellip;</b> and choose where to save the combined PDF.</li>
+</ol>
+<p>Your original files are never changed.</p>
+
+<h2><a name="adding"></a>Adding files</h2>
+<ul>
+  <li><b>+ Add files</b> opens a file chooser. Hold Shift or Command (Ctrl on Windows) to pick several files at once.</li>
+  <li>You can also drag files from the Finder or File Explorer anywhere onto the list. They are added at the place you drop them.</li>
+  <li>Each PDF becomes one chapter. Files that are neither PDFs nor zip files are left out.</li>
+  <li>The same file can be added more than once, if you want it twice.</li>
+</ul>
+
+<h2><a name="zips"></a>Zip files</h2>
+<p>A zip file is unpacked for you (into a temporary folder that is deleted when the app closes):</p>
+<ul>
+  <li>A PDF at the top of the zip is used just as if you had added it yourself.</li>
+  <li>A folder at the top of the zip becomes <b>one chapter</b>, titled from the folder's name. When the folder holds
+      several PDFs, they are joined in the order of their names, and each gets a bookmark of its own under the
+      chapter, titled from its file name. PDFs in folders inside it go into the same chapter.</li>
+  <li>Files that are not PDFs, and the hidden files a Mac adds to zips, are left out.</li>
+</ul>
+<p>The list shows where each chapter came from under its title, and how many PDFs a chapter from a zip folder holds.</p>
+
+<h2><a name="order"></a>Putting chapters in order, and removing them</h2>
+<ul>
+  <li>Drag a chapter up or down the list to move it.</li>
+  <li>Or choose one or more chapters and click <b>Up</b> or <b>Down</b>.</li>
+  <li>To take chapters out, choose them and click <b>Remove</b>, or press Delete (or Backspace).
+      This only takes them out of the list; the files themselves are not touched.</li>
+  <li>To choose several chapters, hold Shift (a run of chapters) or Command / Ctrl (one at a time) as you click.</li>
+</ul>
+
+<h2><a name="titles"></a>Chapter titles</h2>
+<p>Each chapter's title becomes its bookmark in the combined PDF. A title starts as the file's name, tidied:</p>
+<ul>
+  <li>the <span class="example">.pdf</span> at the end is dropped;</li>
+  <li>underscores and hyphens become spaces;</li>
+  <li>a number at the start that only puts the files in order is removed:
+      <span class="example">01_Introduction.pdf</span> becomes <i>Introduction</i>,
+      <span class="example">2) Second steps.pdf</span> becomes <i>Second steps</i>;</li>
+  <li>a plain number followed by a space is kept, as it may be part of the title:
+      <span class="example">2 Corinthians.pdf</span> stays <i>2 Corinthians</i>.</li>
+</ul>
+<p><b>To rename a chapter:</b> click the pencil at the right of its row, or choose it and click <b>Rename</b>
+(or press Enter or F2), or double-click its title. Type the new title and press Enter. Press Escape to keep the old one.</p>
+
+<h2><a name="combining"></a>Combining</h2>
+<p><b>Combine and save&hellip;</b> asks where to save the result and then writes one PDF with every chapter in the
+order of the list. The combined PDF:</p>
+<ul>
+  <li>has a bookmark for each chapter, pointing to its first page;</li>
+  <li>keeps the bookmarks each file already had, folded under its chapter (or under its own bookmark, for a chapter
+      made from a zip folder);</li>
+  <li>opens with the bookmarks panel showing, in readers that follow that setting.</li>
+</ul>
+<p>The status line at the bottom shows how it is going; a large set of files, or many scanned pages, can take a while.</p>
+
+<h2><a name="scans"></a>Searchable scanned pages</h2>
+<p>When <b>Make scanned pages searchable</b> is ticked (it is to start with), every page that is only a picture,
+such as a scanned page, is read for its words. The words are written onto the page as <b>invisible text</b>, in the
+places they appear. The page looks exactly as before, but its words can be searched, selected and copied in any
+PDF reader. Pages that already have text are left alone, so ordinary PDFs are not slowed down.</p>
+<p class="note">{{RECOGNIZER}}</p>
+<ul>
+  <li><b>On a Mac</b>, the words are read with Apple Vision, the text recognition built into macOS.</li>
+  <li><b>On Windows 10 and 11</b>, they are read with the text recognition built into Windows, in the languages
+      installed in Windows (Settings, Time &amp; language, Language).</li>
+  <li><b>Elsewhere</b>, such as Linux, the app uses Tesseract if it is installed
+      (for example <span class="example">sudo apt install tesseract-ocr</span>).</li>
+</ul>
+<p>Reading takes about a second a page (the first page can take longer on a Mac, while the text recognition loads).
+Sideways and upside-down scans are read too. If you untick the box, the app remembers that until you tick it again.</p>
+
+<h2><a name="keys"></a>Keyboard shortcuts</h2>
+<table>
+  <tr><td class="key">F1{{HELP_KEY}}</td><td>Open this help</td></tr>
+  <tr><td class="key">Enter or F2</td><td>Rename the chosen chapter</td></tr>
+  <tr><td class="key">Enter</td><td>(while renaming) Keep the new title</td></tr>
+  <tr><td class="key">Escape</td><td>(while renaming) Keep the old title</td></tr>
+  <tr><td class="key">Delete or Backspace</td><td>Remove the chosen chapters from the list</td></tr>
+  <tr><td class="key">Up and Down arrows</td><td>Choose another chapter</td></tr>
+  <tr><td class="key">Shift-click, {{COMMAND}}-click</td><td>Choose several chapters</td></tr>
+</table>
+
+<h2><a name="problems"></a>If something goes wrong</h2>
+<ul>
+  <li><b>The Mac says the app can't be opened</b> (the first time only): the app is not signed with an Apple developer
+      certificate. Open System Settings, Privacy &amp; Security, and click <b>Open Anyway</b> beside the message about
+      PDF Chapter Combiner.</li>
+  <li><b>Windows warns about an unknown publisher</b>: choose <b>More info</b>, then <b>Run anyway</b>.</li>
+  <li><b>A file needs a password to open</b>: it cannot be combined. Open it in a PDF reader with its password and save
+      a copy without one. Files protected only against printing or copying are combined, and the combined file is
+      saved without those limits.</li>
+  <li><b>&ldquo;Windows text recognition could not read a page image&rdquo;</b>: usually Windows has no text
+      recognition language. Add a
+      language in Settings, Time &amp; language, Language, or untick <b>Make scanned pages searchable</b>.</li>
+  <li><b>The box says &ldquo;needs Tesseract&rdquo;</b>: no text recognition was found on this computer. Install
+      Tesseract, or leave the box unticked; everything else works without it.</li>
+  <li><b>A word in a rare script is found without its accent</b>: the invisible text uses a font that lacks a few
+      rare letters; those are written as their plain letter, so the word can still be found.</li>
+</ul>
+
+<h2><a name="about"></a>About</h2>
+<p>PDF Chapter Combiner {{VERSION}} is free and open source, under the MIT license.<br>
+Source, downloads and questions: <a href="https://github.com/PaulCarrick/pdf-chapter-combiner">github.com/PaulCarrick/pdf-chapter-combiner</a></p>
+<p class="small">Built with Apache PDFBox (Apache License 2.0), FlatLaf and the Inter font (Apache License 2.0 and
+SIL Open Font License), and the DejaVu Sans font for the invisible text (free license, included).</p>
+
+</body>
+</html>
